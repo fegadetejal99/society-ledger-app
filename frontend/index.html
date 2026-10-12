@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community Savings Society</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --line: #e5e7eb;
+      --line-soft: #f1f3f5;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #0f766e;
+      --accent-dark: #115e59;
+      --accent-soft: #f0fdfa;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar — Calm & Minimal */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    .month-picker {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-ghost { background: #fff; color: var(--text); border-color: var(--line); }
+    .btn-ghost:hover { background: var(--line-soft); }
+    .btn-danger { background: var(--red-soft); color: var(--red); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+    .btn-link { background: none; border: none; color: var(--accent); padding: 4px 6px; font-size: 13px; }
+    .btn-link:hover { text-decoration: underline; }
+
+    /* Dropdown Menu */
+    .menu-wrap { position: relative; }
+    .dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      min-width: 200px;
+      padding: 6px;
+      display: none;
+      z-index: 60;
+    }
+    .dropdown.open { display: block; }
+    .dropdown button {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 8px 10px;
+      font-weight: 500;
+      color: var(--text);
+      border-radius: 6px;
+    }
+    .dropdown button:hover { background: var(--line-soft); }
+    .dropdown hr { border: none; border-top: 1px solid var(--line-soft); margin: 5px 4px; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    /* Read-only Banner */
+    .banner {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* 4 Clean KPI Cards */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 780px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat.primary { background: var(--accent-soft); border-color: #99f6e4; }
+    .stat .label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .stat .val { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
+    .stat.primary .val { color: var(--accent-dark); }
+    .stat .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .card-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 13px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.2);
+      border-color: var(--accent);
+    }
+
+    /* Clean Airy Table (only 6 columns!) */
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 10px 18px;
+      background: #fafbfc;
+      border-bottom: 1px solid var(--line);
+    }
+    th.r, td.r { text-align: right; }
+    th.c, td.c { text-align: center; }
+    td {
+      padding: 11px 18px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fafcfc; }
+    .member-name { font-weight: 600; color: var(--text); cursor: pointer; }
+    .member-name:hover { color: var(--accent); }
+    .breakdown { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tag-paid { background: var(--green-soft); color: var(--green); }
+    .tag-pending { background: var(--amber-soft); color: var(--amber); }
+    .tag-approved { background: #dbeafe; color: #1d4ed8; }
+    .note-badge {
+      display: inline-block;
+      background: var(--line-soft);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      font-weight: 500;
+    }
+    .credit-txt { color: var(--green); font-weight: 600; }
+    .due-txt { color: var(--amber); font-weight: 600; }
+
+    /* Bottom 2-Column Clean Summary */
+    .tab-bar {
+      display: inline-flex;
+      background: #e9ecef;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 18px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .loan-subtabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .subtab {
+      background: var(--line-soft);
+      border: none;
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .subtab.active { background: var(--accent); color: #fff; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+    .pad { padding: 16px 18px; }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row.total {
+      border-top: 1.5px solid var(--line);
+      padding-top: 12px;
+      margin-top: 4px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-dark);
+    }
+    .loan-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .loan-item:last-child { border-bottom: none; }
+
+    /* Modals */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+    }
+    .modal.wide { max-width: 720px; }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 { margin: 0; font-size: 17px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+    .field.full { grid-column: 1 / -1; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .calc-preview {
+      background: var(--accent-soft);
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .calc-preview strong { font-size: 18px; color: var(--accent-dark); }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #111827;
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transition: all 0.2s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <select id="societySelect" class="month-picker" style="font-size:15px;font-weight:700;background:#fff;border-color:var(--line);" title="Switch society"></select>
+        <select id="monthSelect" class="month-picker" title="Switch month"></select>
+      </div>
+      <div class="top-actions">
+        <button class="btn-primary" onclick="openExportModal()" id="exportTopBtn">Export</button>
+        <div class="menu-wrap">
+          <button class="btn-ghost" onclick="toggleMenu(event)" id="menuBtn">Menu ▾</button>
+          <div class="dropdown" id="mainMenu">
+            <button onclick="openWhatsappModal()" id="menuWhatsappBtn">WhatsApp Messages</button>
+            <button onclick="openMembersModal()" id="menuMembersBtn">Members Directory</button>
+            <button onclick="openNewSocietyModal()" id="menuNewSocietyBtn">+ New Society</button>
+            <button onclick="openNewMonthModal()" id="menuNewMonthBtn">+ New Month</button>
+            <button onclick="openBackupsModal()" id="menuBackupsBtn">Backups &amp; Restore</button>
+            <button onclick="openSettings()" id="menuSettingsBtn">Settings</button>
+            <hr />
+            <button onclick="toggleLang()" id="langMenuBtn">Switch to मराठी</button>
+            <button onclick="openLockModal()" id="lockMenuBtn">Treasurer Lock (PIN)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="readOnlyBanner" class="banner hidden">
+      <span><strong>Read-only mode</strong> — enter the Treasurer PIN to make changes.</span>
+      <button class="btn-primary btn-sm" onclick="openLockModal()">Unlock</button>
+    </div>
+
+    <!-- 4 Clean Summary Numbers -->
+    <section class="stats" id="statsRow"></section>
+
+    <!-- Crisp Segmented Tab Bar -->
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
+      <button class="tab-btn" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
+      <button class="tab-btn" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
+    </div>
+
+    <!-- TAB 1: Clean 6-Column Member List -->
+    <section class="card" id="tabPanelMembers">
+      <div class="card-head">
+        <div>
+          <h2 id="sheetTitle">Members</h2>
+          <div class="muted" id="sheetMeta"></div>
+        </div>
+        <div class="filters">
+          <input id="searchInput" placeholder="Search member..." oninput="renderMembersTable()" style="width:170px;" />
+          <select id="statusFilter" onchange="renderMembersTable()">
+            <option value="ALL">All</option>
+            <option value="PAID">Paid</option>
+            <option value="PENDING">Pending</option>
+          </select>
+          <button class="btn-ghost btn-sm" onclick="rolloverMonth()" id="rolloverBtn">Close Month →</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50px;">#</th>
+              <th id="thMember">Member</th>
+              <th class="r" id="thDue">Monthly Total</th>
+              <th class="r" id="thLoan">Loan Balance</th>
+              <th class="c" id="thStatus">Status</th>
+              <th class="r" style="width:120px;"></th>
+            </tr>
+          </thead>
+          <tbody id="memberRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: Dedicated Loans Section -->
+    <section class="card hidden" id="tabPanelLoans">
+      <div class="card-head">
+        <div>
+          <h2 id="loansCardTitle">Loans This Month</h2>
+          <div class="muted" id="loansSubMeta"></div>
+        </div>
+        <div class="filters">
+          <div class="loan-subtabs">
+            <button class="subtab active" data-loan-filter="ALL" onclick="setLoanFilter('ALL')">All</button>
+            <button class="subtab" data-loan-filter="REQUESTED" onclick="setLoanFilter('REQUESTED')">Pending</button>
+            <button class="subtab" data-loan-filter="APPROVED" onclick="setLoanFilter('APPROVED')">Approved</button>
+          </div>
+          <button class="btn-primary btn-sm" onclick="openAddLoanModal()" id="addLoanBtn">+ Add Loan</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;" id="loansBody"></div>
+    </section>
+
+    <!-- TAB 3: Dedicated Cash Summary Section -->
+    <section class="two-col hidden" id="tabPanelCash">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <h2 id="cashCardTitle">Cash Reconciliation</h2>
+          <button class="btn-link" onclick="openMonthMetaModal()" id="editCashBtn">Edit</button>
+        </div>
+        <div class="pad" id="cashSummaryBody"></div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <h2 id="collectionCardTitle">Collection Breakdown</h2>
+        </div>
+        <div class="pad" id="collectionBreakdownBody"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Edit Member Entry Modal — Simple First, Advanced Tucked Away -->
+  <div class="backdrop" id="entryModal" onclick="if(event.target===this) closeModal('entryModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="entryTitle">Record Share</h3>
+          <div class="muted" id="entryLoanContext">Last month loan balance: —</div>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="closeModal('entryModal')">Close</button>
+      </div>
+
+      <div class="calc-preview">
+        <div>
+          <div class="muted">Total Payable</div>
+          <div class="muted" id="entryFormulaHint">—</div>
+        </div>
+        <strong id="entryTotalPreview">₹0</strong>
+      </div>
+
+      <!-- The simplest possible workflow: type Total Received and let Share / Interest / Principal split automatically -->
+      <div class="form-grid">
+        <label class="field full">Amount Received (auto-splits Share, Interest &amp; Principal)
+          <input id="eReceived" type="number" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
+        </label>
+        <label class="field">Share Amount
+          <input id="eShare" type="number" oninput="updateEntryPreview()" />
+        </label>
+        <label class="field">Principal Repaid (auto)
+          <input id="eRepaid" type="number" oninput="manualPrincipalChanged()" />
+        </label>
+        <label class="field">Interest (auto)
+          <input id="eInterest" type="number" oninput="manualInterestChanged()" />
+        </label>
+        <label class="field">Payment Date
+          <input id="ePayDate" type="date" oninput="updateEntryPreview()" />
+        </label>
+      </div>
+      <div class="muted" id="entryBalanceHint" style="margin:-6px 0 12px;"></div>
+
+      <!-- Rarely edited fields tucked neatly out of the way -->
+      <details id="entryMoreDetails" style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);">More options (loan balance, fine, credit/due, remark)</summary>
+        <div class="form-grid" style="margin-top:10px;margin-bottom:4px;">
+          <label class="field">Last Month Loan Balance<input id="eOpenBal" type="number" oninput="updateEntryPreview()" /></label>
+          <label class="field">Original Loan Amount<input id="eOrigLoan" type="number" /></label>
+          <label class="field">Late Fine<input id="eFine" type="number" oninput="manualFineChanged()" /></label>
+          <label class="field">Cumulative Total Share<input id="eTotalShare" type="number" /></label>
+          <label class="field">Advance / Credit (+)<input id="eCredit" type="number" /></label>
+          <label class="field">Shortfall / Due (−)<input id="eDue" type="number" /></label>
+          <label class="field full">Remark<input id="eRemark" placeholder="Optional note" /></label>
+          <label class="field full">Status
+            <select id="eStatus">
+              <option value="PENDING">PENDING</option>
+              <option value="PAID">PAID</option>
+            </select>
+          </label>
+        </div>
+      </details>
+
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button class="btn-link" onclick="openMemberHistoryFromModal()">History</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-ghost" onclick="saveEntryModal()" id="entrySaveBtn">Save</button>
+          <button class="btn-primary" onclick="saveEntryModal('PAID')" id="entryPayBtn">Save &amp; Mark Paid</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Report Modal -->
+  <div class="backdrop" id="exportModal" onclick="if(event.target===this) closeModal('exportModal')">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>Export Report</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('exportModal')">Close</button>
+      </div>
+      <label class="field" style="margin-bottom:14px;">
+        Choose current month, back-dated month, or all months
+        <select id="exportTarget"></select>
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn-primary" onclick="runExport('pdf')">Save as PDF (A4)</button>
+        <button class="btn-ghost" onclick="runExport('preview')">Preview Page</button>
+        <button class="btn-ghost" onclick="runExport('csv')">Download CSV</button>
+        <button class="btn-ghost" onclick="runExport('copy')">Copy Link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cash Summary Edit Modal -->
+  <div class="backdrop" id="cashModal" onclick="if(event.target===this) closeModal('cashModal')">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-head">
+        <h3>Edit Cash Summary</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('cashModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Meeting Date<input id="mDate" /></label>
+        <label class="field">Opening Cash<input id="mOpenCash" type="number" /></label>
+        <label class="field">Extra Adjustment<input id="mExtraAdj" type="number" /></label>
+        <label class="field full">Adjustment Note<input id="mExtraNote" placeholder="e.g. extra interest received" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('cashModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveMonthMeta()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Loan Modal -->
+  <div class="backdrop" id="loanModal" onclick="if(event.target===this) closeModal('loanModal')">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>Add Loan</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('loanModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field full">Member<select id="loanMemberSelect"></select></label>
+        <label class="field">Amount<input id="loanAmount" type="number" placeholder="20000" /></label>
+        <label class="field">Term (optional)<input id="loanTerm" type="number" placeholder="Flexible" /></label>
+        <label class="field full">Purpose<input id="loanPurpose" placeholder="Optional note" /></label>
+        <label class="field full">Status
+          <select id="loanStatus">
+            <option value="APPROVED">Approved (Disbursed)</option>
+            <option value="REQUESTED">Pending</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('loanModal')">Cancel</button>
+        <button class="btn-primary" onclick="addLoan()">Add Loan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WhatsApp Messages Modal -->
+  <div class="backdrop" id="waModal" onclick="if(event.target===this) closeModal('waModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>WhatsApp Messages</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('waModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:13px;">Payment Reminder (Unpaid)</strong>
+            <button class="btn-primary btn-sm" onclick="copyEl('waRem')">Copy</button>
+          </div>
+          <textarea id="waRem" rows="9" style="width:100%;" readonly></textarea>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:13px;">Monthly Summary</strong>
+            <button class="btn-primary btn-sm" onclick="copyEl('waSum')">Copy</button>
+          </div>
+          <textarea id="waSum" rows="9" style="width:100%;" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Members Directory Modal -->
+  <div class="backdrop" id="membersModal" onclick="if(event.target===this) closeModal('membersModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>Members Directory</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('membersModal')">Close</button>
+      </div>
+      <div id="addMemberForm" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <input id="newMemberSr" type="number" placeholder="Sr (auto)" style="width:86px;" />
+        <input id="newMemberName" placeholder="Full name" style="flex:1;min-width:160px;" />
+        <input id="newMemberPhone" placeholder="Phone (optional)" style="width:150px;" />
+        <button class="btn-primary" onclick="addMember()">+ Add</button>
+      </div>
+      <div id="memberLimitBanner" class="banner hidden" style="margin-bottom:12px;"></div>
+      <div id="membersList"></div>
+    </div>
+  </div>
+
+  <!-- Member History Modal -->
+  <div class="backdrop" id="historyModal" onclick="if(event.target===this) closeModal('historyModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="historyTitle">Member History</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('historyModal')">Close</button>
+      </div>
+      <div id="historyBody"></div>
+    </div>
+  </div>
+
+  <!-- Backups Modal -->
+  <div class="backdrop" id="backupsModal" onclick="if(event.target===this) closeModal('backupsModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>Backups &amp; Restore</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary btn-sm" onclick="createBackup()">+ Snapshot</button>
+          <button class="btn-ghost btn-sm" onclick="window.location=`${API_BASE}/api/backup?${societyQuery()}`">Download DB</button>
+          <button class="btn-ghost btn-sm" onclick="closeModal('backupsModal')">Close</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:0;">A snapshot is saved automatically before every month rollover and before every restore.</p>
+      <div id="backupsList"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Settings</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('settingsModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Society Name<input id="sNameEn" /></label>
+        <label class="field">Local-Language Name<input id="sNameLocal" placeholder="Optional" /></label>
+        <label class="field">Currency Symbol<input id="sCurrency" /></label>
+        <label class="field">Number Locale<input id="sLocale" /></label>
+        <label class="field">Monthly Share<input id="sShare" type="number" /></label>
+        <label class="field">Interest % / Month<input id="sRate" type="number" step="0.1" /></label>
+        <label class="field">Interest Basis
+          <select id="sInterestBasis">
+            <option value="opening">Opening Balance</option>
+            <option value="closing">Closing Balance</option>
+          </select>
+        </label>
+        <label class="field">Interest Rounding
+          <select id="sInterestRounding">
+            <option value="nearest">Nearest</option>
+            <option value="up">Round Up</option>
+            <option value="down">Round Down</option>
+          </select>
+        </label>
+        <label class="field">Late Fine / Day<input id="sFinePerDay" type="number" /></label>
+        <label class="field">Due Day of Month<input id="sDueDay" type="number" min="1" max="31" /></label>
+        <label class="field">Default Meeting Day<input id="sMeetingDay" /></label>
+        <label class="field">Max Members (0 = unlimited)<input id="sMaxMembers" type="number" min="0" /></label>
+        <label class="field">Share Plan (Months)<input id="sSharePlan" type="number" min="1" /></label>
+        <label class="field">Auto-Backup Frequency
+          <select id="sBackupFreq">
+            <option value="off">Off (rollover only)</option>
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+        <label class="field">Keep Auto-Backups<input id="sBackupKeep" type="number" min="1" max="100" /></label>
+        <label class="field full">Reminder Footer<input id="sReminderFooter" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('settingsModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Society Modal -->
+  <div class="backdrop" id="newSocietyModal" onclick="if(event.target===this) closeModal('newSocietyModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3>Create New Society</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('newSocietyModal')">Close</button>
+      </div>
+      <p class="muted" style="margin-top:0;">Each society gets its own isolated SQLite database, members, rules, PIN lock, and backups.</p>
+      <div class="form-grid">
+        <label class="field full">Society Name<input id="nsName" placeholder="e.g. Green Park Savings Group" /></label>
+        <label class="field">Currency<input id="nsCurrency" value="₹" /></label>
+        <label class="field">Monthly Share<input id="nsShare" type="number" value="1000" /></label>
+        <label class="field">Interest % / Month<input id="nsRate" type="number" step="0.1" value="1.0" /></label>
+        <label class="field">Fine / Day<input id="nsFine" type="number" value="10" /></label>
+        <label class="field">Due Day<input id="nsDueDay" type="number" min="1" max="31" value="20" /></label>
+        <label class="field">Max Members (0 = unlimited)<input id="nsMaxMembers" type="number" min="0" value="30" /></label>
+        <label class="field full">Opening Cash<input id="nsCash" type="number" value="0" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('newSocietyModal')">Cancel</button>
+        <button class="btn-primary" onclick="createSociety()">Create Society</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Month Modal -->
+  <div class="backdrop" id="newMonthModal" onclick="if(event.target===this) closeModal('newMonthModal')">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-head">
+        <h3>New Month</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('newMonthModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Year<input id="nmYear" type="number" value="2026" /></label>
+        <label class="field">Month (1–12)<input id="nmMonth" type="number" min="1" max="12" value="1" /></label>
+        <label class="field">Opening Cash (auto)<input id="nmCash" type="number" value="0" /></label>
+        <label class="field">Meeting Date<input id="nmDate" value="21" /></label>
+      </div>
+      <div class="muted" id="nmHint" style="margin-bottom:8px;"></div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('newMonthModal')">Cancel</button>
+        <button class="btn-primary" onclick="createNewMonth()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Treasurer PIN Modal -->
+  <div class="backdrop" id="lockModal" onclick="if(event.target===this) closeModal('lockModal')">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-head">
+        <h3 id="lockTitle">Treasurer PIN</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('lockModal')">Close</button>
+      </div>
+      <div id="lockBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script>
+    const API_BASE = ((window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) || "http://127.0.0.1:8080").replace(/\/+$/, "");
+    const MONTHS_EN = ["","January","February","March","April","May","June","July","August","September","October","November","December"];
+    const MONTHS_MR = ["","जानेवारी","फेब्रुवारी","मार्च","एप्रिल","मे","जून","जुलै","ऑगस्ट","सप्टेंबर","ऑक्टोबर","नोव्हेंबर","डिसेंबर"];
+
+    const I18N = {
+      en: {
+        export: "Export",
+        menu: "Menu ▾",
+        menuWhatsapp: "WhatsApp Messages",
+        menuMembers: "Members Directory",
+        menuNewSociety: "+ New Society",
+        menuNewMonth: "+ New Month",
+        menuBackups: "Backups & Restore",
+        menuSettings: "Settings",
+        switchLang: "Switch to मराठी",
+        enablePin: "Enable Treasurer PIN",
+        pinUnlocked: "Treasurer Mode (Unlocked)",
+        pinLocked: "Unlock Treasurer Mode",
+        readOnlyBanner: "Read-only mode — enter the Treasurer PIN to make changes.",
+        unlock: "Unlock",
+        tabMembers: "Members",
+        tabLoans: "Loans",
+        tabCash: "Cash Summary",
+        searchPlaceholder: "Search member...",
+        all: "All",
+        paid: "Paid",
+        pending: "Pending",
+        approved: "Approved",
+        closeMonth: "Close Month →",
+        thMember: "Member",
+        thTotal: "Monthly Total",
+        thLoanBal: "Loan Balance",
+        thStatus: "Status",
+        thAmount: "Amount",
+        thTerm: "Term",
+        thActions: "Actions",
+        recordShare: "Record Share",
+        view: "View",
+        edit: "Edit",
+        approve: "Approve",
+        del: "Delete",
+        addLoan: "+ Add Loan",
+        flexible: "Flexible",
+        noLoans: "No loans match this filter.",
+        noDues: "No dues this month",
+        shareLbl: "share",
+        repaidLbl: "repaid",
+        intLbl: "int",
+        fineLbl: "fine",
+        creditLbl: "credit",
+        dueLbl: "due",
+        kpiClosing: "Closing Cash Balance",
+        kpiCollection: "Monthly Collection",
+        kpiLoans: "Loans Given",
+        kpiIntFine: "Interest + Fines",
+        monthClosed: "Month closed",
+        currentMonth: "Current month",
+        ofPaid: "of {t} paid",
+        loansPendingSub: "{c} loan(s) · {p} pending",
+        intFineSub: "Interest {i} · Fine {f}",
+        cashTitle: "Cash Reconciliation",
+        collectionTitle: "Collection Breakdown",
+        loansTitle: "Loans This Month",
+        openCash: "Opening Cash",
+        plusCollection: "+ Monthly Collection",
+        plusExtra: "+ Extra Adjustment",
+        eqAvailable: "= Total Available",
+        minusLoans: "− Loans Disbursed",
+        closingBalance: "Closing Balance",
+        sharesCollected: "Shares Collected",
+        principalRepaid: "Loan Principal Repaid",
+        interestEarned: "Interest Earned",
+        lateFines: "Late Fines",
+        totalCollected: "Total Collected",
+        totalSharesAcc: "Total Shares Accumulated",
+        membersWithLoans: "Members with Active Loans",
+        totalPendingLoan: "Total Pending Loan Balance",
+        newSocietyOption: "+ New Society...",
+      },
+      mr: {
+        export: "निर्यात (Export)",
+        menu: "मेनू ▾",
+        menuWhatsapp: "व्हॉट्सॲप संदेश",
+        menuMembers: "सभासद यादी",
+        menuNewSociety: "+ नवीन सोसायटी",
+        menuNewMonth: "+ नवीन महिना",
+        menuBackups: "बॅकअप व पुनर्संचयित",
+        menuSettings: "सेटिंग्ज",
+        switchLang: "Switch to English",
+        enablePin: "खजिनदार पिन सुरू करा",
+        pinUnlocked: "खजिनदार मोड (उघडा)",
+        pinLocked: "खजिनदार मोड उघडा",
+        readOnlyBanner: "फक्त पाहण्यासाठी — बदल करण्यासाठी खजिनदार पिन टाका.",
+        unlock: "उघडा",
+        tabMembers: "सभासद",
+        tabLoans: "कर्ज",
+        tabCash: "जमा-खर्च",
+        searchPlaceholder: "सभासद शोधा...",
+        all: "सर्व",
+        paid: "जमा",
+        pending: "बाकी",
+        approved: "मंजूर",
+        closeMonth: "महिना बंद करा →",
+        thMember: "सभासद",
+        thTotal: "मासिक एकूण",
+        thLoanBal: "बाकी कर्ज",
+        thStatus: "स्थिती",
+        thAmount: "रक्कम",
+        thTerm: "कालावधी",
+        thActions: "कृती",
+        recordShare: "हप्ता नोंदवा",
+        view: "पहा",
+        edit: "बदल",
+        approve: "मंजूर करा",
+        del: "काढा",
+        addLoan: "+ नवीन कर्ज",
+        flexible: "लवचिक",
+        noLoans: "या फिल्टरसाठी कोणतेही कर्ज नाही.",
+        noDues: "या महिन्यात देणे नाही",
+        shareLbl: "हप्ता",
+        repaidLbl: "परतफेड",
+        intLbl: "व्याज",
+        fineLbl: "दंड",
+        creditLbl: "जमा शिल्लक",
+        dueLbl: "देणे बाकी",
+        kpiClosing: "शिल्लक बाकी",
+        kpiCollection: "मासिक जमा",
+        kpiLoans: "वाटप कर्ज",
+        kpiIntFine: "व्याज व दंड",
+        monthClosed: "महिना बंद",
+        currentMonth: "चालू महिना",
+        ofPaid: "पैकी {t} जमा",
+        loansPendingSub: "{c} कर्ज · {p} बाकी",
+        intFineSub: "व्याज {i} · दंड {f}",
+        cashTitle: "जमा-खर्च तपशील",
+        collectionTitle: "वसुली तपशील",
+        loansTitle: "या महिन्यातील कर्ज",
+        openCash: "मागील शिल्लक",
+        plusCollection: "+ मासिक जमा",
+        plusExtra: "+ इतर समायोजन",
+        eqAvailable: "= एकूण उपलब्ध",
+        minusLoans: "− वाटप केलेले कर्ज",
+        closingBalance: "अखेरची शिल्लक",
+        sharesCollected: "जमा झालेले शेअर्स",
+        principalRepaid: "कर्ज मुद्दल परतफेड",
+        interestEarned: "मिळालेले व्याज",
+        lateFines: "विलंब दंड",
+        totalCollected: "एकूण वसुली",
+        totalSharesAcc: "एकूण जमा शेअर्स",
+        membersWithLoans: "कर्ज असलेले सभासद",
+        totalPendingLoan: "एकूण बाकी कर्ज",
+        newSocietyOption: "+ नवीन सोसायटी...",
+      },
+    };
+    const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+
+    let lang = "en";
+    let mainTab = "members";
+    let loanFilter = "ALL";
+    let societies = [];
+    let activeSocietyId = localStorage.getItem("active_society_id") || "default";
+    let months = [];
+    let currentMonthId = null;
+    let currentSheet = null;
+    let editingMemberId = null;
+    let fineManuallyEdited = false;
+    let interestManuallyEdited = false;
+    let authState = { pin_enabled: false, unlocked: true };
+    let treasurerToken = sessionStorage.getItem(`treasurer_token_${activeSocietyId}`) || "";
+
+    const societyQuery = () => `society=${encodeURIComponent(activeSocietyId)}`;
+
+    const readOnly = () => authState.pin_enabled && !authState.unlocked;
+    const fmt = (n) => {
+      const sym = (currentSheet && currentSheet.settings.currency) || "₹";
+      const loc = (currentSheet && currentSheet.settings.locale) || "en-IN";
+      return sym + Number(n || 0).toLocaleString(loc);
+    };
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { "Content-Type": "application/json", "X-Society-Id": activeSocietyId, ...(opts.headers || {}) };
+      if (treasurerToken) headers["X-Treasurer-Token"] = treasurerToken;
+      const res = await fetch(`${API_BASE}${url}`, { ...opts, headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function toggleMenu(e) {
+      e.stopPropagation();
+      document.getElementById("mainMenu").classList.toggle("open");
+    }
+    document.addEventListener("click", () => document.getElementById("mainMenu").classList.remove("open"));
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function switchMainTab(tab) {
+      mainTab = tab;
+      document.querySelectorAll("[data-main-tab]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.mainTab === tab)
+      );
+      document.getElementById("tabPanelMembers").classList.toggle("hidden", tab !== "members");
+      document.getElementById("tabPanelLoans").classList.toggle("hidden", tab !== "loans");
+      document.getElementById("tabPanelCash").classList.toggle("hidden", tab !== "cash");
+    }
+
+    function setLoanFilter(filter) {
+      loanFilter = filter;
+      document.querySelectorAll("[data-loan-filter]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.loanFilter === filter)
+      );
+      renderLoansSection();
+    }
+
+    function applyStaticTranslations() {
+      document.getElementById("exportTopBtn").textContent = t("export");
+      document.getElementById("menuBtn").textContent = t("menu");
+      document.getElementById("menuWhatsappBtn").textContent = t("menuWhatsapp");
+      document.getElementById("menuMembersBtn").textContent = t("menuMembers");
+      document.getElementById("menuNewSocietyBtn").textContent = t("menuNewSociety");
+      document.getElementById("menuNewMonthBtn").textContent = t("menuNewMonth");
+      document.getElementById("menuBackupsBtn").textContent = t("menuBackups");
+      document.getElementById("menuSettingsBtn").textContent = t("menuSettings");
+      document.getElementById("langMenuBtn").textContent = t("switchLang");
+      document.getElementById("searchInput").placeholder = t("searchPlaceholder");
+      document.getElementById("rolloverBtn").textContent = t("closeMonth");
+      document.getElementById("thMember").textContent = t("thMember");
+      document.getElementById("thDue").textContent = t("thTotal");
+      document.getElementById("thLoan").textContent = t("thLoanBal");
+      document.getElementById("thStatus").textContent = t("thStatus");
+      document.getElementById("editCashBtn").textContent = t("edit");
+      document.getElementById("addLoanBtn").textContent = t("addLoan");
+
+      const statusSel = document.getElementById("statusFilter");
+      statusSel.options[0].textContent = t("all");
+      statusSel.options[1].textContent = t("paid");
+      statusSel.options[2].textContent = t("pending");
+
+      document.querySelector('[data-loan-filter="ALL"]').textContent = t("all");
+      document.querySelector('[data-loan-filter="REQUESTED"]').textContent = t("pending");
+      document.querySelector('[data-loan-filter="APPROVED"]').textContent = t("approved");
+
+      const banner = document.getElementById("readOnlyBanner");
+      banner.querySelector("span").innerHTML = `<strong>${t("readOnlyBanner")}</strong>`;
+      banner.querySelector("button").textContent = t("unlock");
+
+      document.getElementById("lockMenuBtn").textContent = !authState.pin_enabled
+        ? t("enablePin")
+        : authState.unlocked ? t("pinUnlocked") : t("pinLocked");
+
+      // Refresh month names in month picker
+      const msel = document.getElementById("monthSelect");
+      if (msel && months.length) {
+        const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+        const cur = msel.value;
+        msel.innerHTML = months.map((m) => `<option value="${m.id}">${names[m.month]} ${m.year}</option>`).join("");
+        if (cur) msel.value = cur;
+      }
+      // Refresh "+ New Society" option in society picker
+      const ssel = document.getElementById("societySelect");
+      if (ssel && societies.length) {
+        const newOpt = ssel.querySelector('option[value="__new__"]');
+        if (newOpt) newOpt.textContent = t("newSocietyOption");
+      }
+    }
+
+    async function refreshAuth() {
+      authState = await api("/api/auth/status");
+      document.getElementById("readOnlyBanner").classList.toggle("hidden", !readOnly());
+      applyStaticTranslations();
+    }
+
+    function toggleLang() {
+      lang = lang === "en" ? "mr" : "en";
+      document.getElementById("mainMenu").classList.remove("open");
+      applyStaticTranslations();
+      if (currentSheet) renderAll();
+    }
+
+    async function loadSocieties() {
+      societies = await fetch(`${API_BASE}/api/societies`).then((r) => r.json());
+      if (!societies.some((s) => s.id === activeSocietyId)) {
+        activeSocietyId = societies[0] ? societies[0].id : "default";
+        localStorage.setItem("active_society_id", activeSocietyId);
+      }
+      treasurerToken = sessionStorage.getItem(`treasurer_token_${activeSocietyId}`) || "";
+      const sel = document.getElementById("societySelect");
+      sel.innerHTML = societies.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")
+        + `<option value="__new__">+ New Society...</option>`;
+      sel.value = activeSocietyId;
+      sel.onchange = () => {
+        if (sel.value === "__new__") {
+          sel.value = activeSocietyId;
+          openNewSocietyModal();
+        } else {
+          switchSociety(sel.value);
+        }
+      };
+    }
+
+    async function switchSociety(id) {
+      activeSocietyId = id;
+      localStorage.setItem("active_society_id", id);
+      treasurerToken = sessionStorage.getItem(`treasurer_token_${id}`) || "";
+      currentMonthId = null;
+      currentSheet = null;
+      await init();
+      toast(`Switched society`);
+    }
+
+    function openNewSocietyModal() {
+      document.getElementById("mainMenu").classList.remove("open");
+      document.getElementById("newSocietyModal").classList.add("open");
+    }
+
+    async function createSociety() {
+      const name = document.getElementById("nsName").value.trim();
+      if (!name) return alert("Enter a society name");
+      const now = new Date();
+      const created = await fetch(`${API_BASE}/api/societies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          currency: document.getElementById("nsCurrency").value || "₹",
+          monthly_share: Number(document.getElementById("nsShare").value || 1000),
+          monthly_interest_rate_pct: Number(document.getElementById("nsRate").value || 1),
+          fine_per_day: Number(document.getElementById("nsFine").value || 10),
+          due_day: Number(document.getElementById("nsDueDay").value || 20),
+          max_members: Number(document.getElementById("nsMaxMembers").value || 0),
+          opening_cash: Number(document.getElementById("nsCash").value || 0),
+          start_year: now.getFullYear(),
+          start_month: now.getMonth() + 1,
+        }),
+      }).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed"); return d; });
+      document.getElementById("nsName").value = "";
+      closeModal("newSocietyModal");
+      await switchSociety(created.id);
+      toast(`Created "${created.name}"`);
+    }
+
+    async function init() {
+      await loadSocieties();
+      await refreshAuth();
+      months = await api("/api/months");
+      const sel = document.getElementById("monthSelect");
+      sel.innerHTML = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year}</option>`).join("");
+      sel.onchange = () => loadMonth(Number(sel.value));
+      if (months.length > 0) await loadMonth(months[0].id);
+    }
+
+    async function loadMonth(id) {
+      currentMonthId = id;
+      document.getElementById("monthSelect").value = String(id);
+      currentSheet = await api(`/api/months/${id}`);
+      renderAll();
+    }
+
+    function renderAll() {
+      const s = currentSheet.settings;
+      const m = currentSheet.month;
+      const sum = currentSheet.summary;
+      const mName = lang === "en" ? MONTHS_EN[m.month] : MONTHS_MR[m.month];
+      const title = lang === "en" ? s.society_name : (s.society_name_local || s.society_name);
+
+      document.title = title;
+      applyStaticTranslations();
+      document.getElementById("sheetTitle").textContent = t("tabMembers");
+      document.getElementById("sheetMeta").textContent = lang === "en"
+        ? `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/mo (${s.interest_basis}) · Fine ${s.currency}${s.fine_per_day}/day after day ${s.due_day}`
+        : `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/महिना (${s.interest_basis === "closing" ? "अखेरची बाकी" : "मागील बाकी"}) · दंड ${s.currency}${s.fine_per_day}/दिवस (तारीख ${s.due_day} नंतर)`;
+      document.getElementById("mainTabMembers").textContent = `${t("tabMembers")} (${sum.member_count})`;
+      document.getElementById("mainTabLoans").textContent = `${t("tabLoans")} (${currentSheet.loans.length})`;
+      document.getElementById("mainTabCash").textContent = t("tabCash");
+      document.getElementById("cashCardTitle").textContent = t("cashTitle");
+      document.getElementById("collectionCardTitle").textContent = t("collectionTitle");
+      document.getElementById("loansCardTitle").textContent = t("loansTitle");
+
+      document.getElementById("rolloverBtn").classList.toggle("hidden", readOnly());
+      document.getElementById("editCashBtn").classList.toggle("hidden", readOnly());
+      document.getElementById("addLoanBtn").classList.toggle("hidden", readOnly());
+
+      document.getElementById("statsRow").innerHTML = `
+        <div class="stat primary">
+          <div class="label">${t("kpiClosing")}</div>
+          <div class="val">${fmt(sum.closing_cash)}</div>
+          <div class="sub">${m.status === "CLOSED" ? t("monthClosed") : t("currentMonth")}</div>
+        </div>
+        <div class="stat">
+          <div class="label">${t("kpiCollection")}</div>
+          <div class="val">${fmt(sum.total_collected)}</div>
+          <div class="sub">${sum.paid_members} ${t("ofPaid").replace("{t}", sum.member_count)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">${t("kpiLoans")}</div>
+          <div class="val">${fmt(sum.loans_disbursed)}</div>
+          <div class="sub">${t("loansPendingSub").replace("{c}", currentSheet.loans.length).replace("{p}", fmt(sum.total_outstanding_loans))}</div>
+        </div>
+        <div class="stat">
+          <div class="label">${t("kpiIntFine")}</div>
+          <div class="val">${fmt(sum.total_interest + sum.total_fine)}</div>
+          <div class="sub">${t("intFineSub").replace("{i}", fmt(sum.total_interest)).replace("{f}", fmt(sum.total_fine))}</div>
+        </div>
+      `;
+
+      renderMembersTable();
+      renderLoansSection();
+
+      const extraNote = m.extra_note ? ` <span class="muted">(${esc(m.extra_note)})</span>` : "";
+      document.getElementById("cashSummaryBody").innerHTML = `
+        <div class="summary-row"><span>${t("openCash")}</span><span>${fmt(sum.opening_cash)}</span></div>
+        <div class="summary-row"><span>${t("plusCollection")}</span><span>${fmt(sum.total_collected)}</span></div>
+        <div class="summary-row"><span>${t("plusExtra")}${extraNote}</span><span>${fmt(sum.extra_adjustment)}</span></div>
+        <div class="summary-row"><span>${t("eqAvailable")}</span><span><strong>${fmt(sum.total_available)}</strong></span></div>
+        <div class="summary-row"><span>${t("minusLoans")}</span><span>${fmt(sum.loans_disbursed)}</span></div>
+        <div class="summary-row total"><span>${t("closingBalance")}</span><span>${fmt(sum.closing_cash)}</span></div>
+      `;
+
+      const membersWithLoans = currentSheet.entries.filter((e) => e.closing_loan_balance > 0).length;
+      const totSharesAll = currentSheet.entries.reduce((a, e) => a + Number(e.total_share || 0), 0);
+      document.getElementById("collectionBreakdownBody").innerHTML = `
+        <div class="summary-row"><span>${t("sharesCollected")}</span><span>${fmt(sum.total_share_collected)}</span></div>
+        <div class="summary-row"><span>${t("principalRepaid")}</span><span>${fmt(sum.total_repaid)}</span></div>
+        <div class="summary-row"><span>${t("interestEarned")} (${s.monthly_interest_rate_pct}%)</span><span>${fmt(sum.total_interest)}</span></div>
+        <div class="summary-row"><span>${t("lateFines")} (${s.currency}${s.fine_per_day}/day)</span><span>${fmt(sum.total_fine)}</span></div>
+        <div class="summary-row total"><span>${t("totalCollected")}</span><span>${fmt(sum.total_collected)}</span></div>
+        <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);">
+          <div class="summary-row"><span class="muted">${t("totalSharesAcc")}</span><span><strong>${fmt(totSharesAll)}</strong></span></div>
+          <div class="summary-row"><span class="muted">${t("membersWithLoans")}</span><span><strong>${membersWithLoans}</strong></span></div>
+          <div class="summary-row"><span class="muted">${t("totalPendingLoan")}</span><span><strong>${fmt(sum.total_outstanding_loans)}</strong></span></div>
+        </div>
+      `;
+    }
+
+    function renderLoansSection() {
+      const sum = currentSheet.summary;
+      const loansBody = document.getElementById("loansBody");
+      const filtered = currentSheet.loans.filter((l) => loanFilter === "ALL" || l.status === loanFilter);
+      const reqCount = currentSheet.loans.filter((l) => l.status === "REQUESTED").length;
+      const appCount = currentSheet.loans.filter((l) => l.status === "APPROVED").length;
+      document.getElementById("loansSubMeta").textContent = lang === "en"
+        ? `${appCount} approved (${fmt(sum.loans_disbursed)}) · ${reqCount} pending · ${fmt(sum.total_outstanding_loans)} total pending balance`
+        : `${appCount} मंजूर (${fmt(sum.loans_disbursed)}) · ${reqCount} बाकी · एकूण बाकी कर्ज ${fmt(sum.total_outstanding_loans)}`;
+
+      if (!filtered.length) {
+        loansBody.innerHTML = `<div class="muted" style="padding:28px 18px;text-align:center;">${t("noLoans")}</div>`;
+        return;
+      }
+
+      loansBody.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50px;">#</th>
+              <th>${t("thMember")}</th>
+              <th class="r">${t("thAmount")}</th>
+              <th class="c">${t("thTerm")}</th>
+              <th class="c">${t("thStatus")}</th>
+              <th class="r">${t("thActions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((l) => `
+              <tr>
+                <td class="muted">${l.sr_no}</td>
+                <td>
+                  <strong>${esc(l.member_name)}</strong>
+                  <div class="breakdown">${esc(l.purpose || t("tabLoans"))}</div>
+                </td>
+                <td class="r"><strong>${fmt(l.amount)}</strong></td>
+                <td class="c"><span class="note-badge" style="margin-left:0;">${l.term_months > 0 ? `${l.term_months} mo` : t("flexible")}</span></td>
+                <td class="c"><span class="tag ${l.status === "APPROVED" ? "tag-approved" : "tag-pending"}">${l.status === "APPROVED" ? t("approved") : t("pending")}</span></td>
+                <td class="r" style="white-space:nowrap;">
+                  ${!readOnly() && l.status !== "APPROVED" ? `<button class="btn-primary btn-sm" onclick="approveLoan(${l.id})">${t("approve")}</button>` : ""}
+                  ${!readOnly() ? `<button class="btn-danger btn-sm" onclick="deleteLoan(${l.id})">${t("del")}</button>` : ""}
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    function renderMembersTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const st = document.getElementById("statusFilter").value;
+      const rows = currentSheet.entries.filter((e) => {
+        if (q && !e.name.toLowerCase().includes(q)) return false;
+        if (st !== "ALL" && e.paid_status !== st) return false;
+        return true;
+      });
+
+      document.getElementById("memberRows").innerHTML = rows.map((e) => {
+        const parts = [];
+        if (e.share) parts.push(`${fmt(e.share)} ${t("shareLbl")}`);
+        if (e.repaid_amount) parts.push(`${fmt(e.repaid_amount)} ${t("repaidLbl")}`);
+        if (e.interest) parts.push(`${fmt(e.interest)} ${t("intLbl")}`);
+        if (e.fine) parts.push(`${fmt(e.fine)} ${t("fineLbl")}`);
+        if (e.closing_credit) parts.push(`<span class="credit-txt">${fmt(e.closing_credit)} ${t("creditLbl")}</span>`);
+        if (e.closing_due) parts.push(`<span class="due-txt">${fmt(e.closing_due)} ${t("dueLbl")}</span>`);
+
+        const remarkTag = e.remark ? `<span class="note-badge">${esc(e.remark)}</span>` : "";
+        return `
+          <tr>
+            <td class="muted">${e.sr_no}</td>
+            <td>
+              <span class="member-name" onclick="openEntryModal(${e.member_id})">${esc(e.name)}</span>${remarkTag}
+              <div class="breakdown">${parts.join(" · ") || t("noDues")}</div>
+            </td>
+            <td class="r"><strong>${fmt(e.total_payable)}</strong></td>
+            <td class="r">${e.closing_loan_balance ? fmt(e.closing_loan_balance) : '<span class="muted">—</span>'}</td>
+            <td class="c">
+              <span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}"
+                    onclick="${readOnly() ? "openLockModal()" : `togglePaid(${e.member_id}, '${e.paid_status}')`}">
+                ${e.paid_status === "PAID" ? t("paid") : t("pending")}
+              </span>
+            </td>
+            <td class="r">
+              <button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${readOnly() ? t("view") : t("recordShare")}</button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function togglePaid(memberId, status) {
+      const next = status === "PAID" ? "PENDING" : "PAID";
+      await api(`/api/months/${currentMonthId}/entries/${memberId}`, {
+        method: "PUT",
+        body: JSON.stringify({ paid_status: next, auto_calc: true }),
+      });
+      toast(`Marked ${next.toLowerCase()}`);
+      await loadMonth(currentMonthId);
+    }
+
+    function openEntryModal(memberId) {
+      const e = currentSheet.entries.find((x) => x.member_id === memberId);
+      if (!e) return;
+      editingMemberId = memberId;
+      fineManuallyEdited = false;
+      interestManuallyEdited = false;
+      document.getElementById("entryMoreDetails").open = false;
+      document.getElementById("entryTitle").textContent = `${e.sr_no}. ${e.name}`;
+      const defaultShare = Number(currentSheet.settings.monthly_share || 1000);
+      const initialShare = (e.paid_status !== "PAID" && !Number(e.share)) ? defaultShare : Number(e.share || 0);
+      document.getElementById("eReceived").value = e.paid_amount > 0 ? e.paid_amount : "";
+      document.getElementById("eShare").value = initialShare;
+      document.getElementById("eOrigLoan").value = e.original_loan_amount;
+      document.getElementById("eOpenBal").value = e.opening_loan_balance;
+      document.getElementById("eRepaid").value = e.repaid_amount;
+      document.getElementById("eInterest").value = e.interest;
+      document.getElementById("ePayDate").value = e.payment_date || "";
+      document.getElementById("eFine").value = e.fine;
+      document.getElementById("eCredit").value = e.closing_credit || 0;
+      document.getElementById("eDue").value = e.closing_due || 0;
+      document.getElementById("eTotalShare").value = e.total_share;
+      document.getElementById("eStatus").value = e.paid_status;
+      document.getElementById("eRemark").value = e.remark || "";
+
+      const dis = readOnly();
+      ["eReceived","eShare","eOrigLoan","eOpenBal","eRepaid","eInterest","ePayDate","eFine","eCredit","eDue","eTotalShare","eStatus","eRemark"]
+        .forEach((id) => { document.getElementById(id).disabled = dis; });
+      document.getElementById("entrySaveBtn").classList.toggle("hidden", dis);
+      document.getElementById("entryPayBtn").classList.toggle("hidden", dis);
+      updateEntryPreview(false);
+      document.getElementById("entryModal").classList.add("open");
+    }
+
+    function manualFineChanged() {
+      fineManuallyEdited = true;
+      updateEntryPreview(false);
+    }
+
+    function manualInterestChanged() {
+      interestManuallyEdited = true;
+      updateEntryPreview(false);
+    }
+
+    function manualPrincipalChanged() {
+      // Clear auto-split field when treasurer manually edits Principal directly
+      document.getElementById("eReceived").value = "";
+      updateEntryPreview();
+    }
+
+    function splitReceivedAmount() {
+      const rawRec = document.getElementById("eReceived").value;
+      if (rawRec === "") {
+        updateEntryPreview(true);
+        return;
+      }
+      const received = Math.max(0, Number(rawRec || 0));
+      const s = currentSheet.settings;
+      const m = currentSheet.month;
+      const share = Number(document.getElementById("eShare").value || 0);
+      const openBal = Number(document.getElementById("eOpenBal").value || 0);
+      const rate = Number(s.monthly_interest_rate_pct || 1);
+
+      // Compute late fine first if Payment Date is set and not manually overridden
+      let fine = Number(document.getElementById("eFine").value || 0);
+      const payDate = document.getElementById("ePayDate").value;
+      if (!fineManuallyEdited && payDate) {
+        const dueDay = Number(s.due_day || 20);
+        const lastDay = new Date(m.year, m.month, 0).getDate();
+        const due = new Date(m.year, m.month - 1, Math.min(dueDay, lastDay));
+        const paid = new Date(payDate + "T00:00:00");
+        const days = Math.max(0, Math.round((paid - due) / 86400000));
+        fine = days * Number(s.fine_per_day || 10);
+        document.getElementById("eFine").value = fine;
+      }
+
+      // Compute interest from opening balance (default basis)
+      let interest = Number(document.getElementById("eInterest").value || 0);
+      if (!interestManuallyEdited) {
+        const rawInt = openBal > 0 ? openBal * (rate / 100) : 0;
+        interest = s.interest_rounding === "up" ? Math.ceil(rawInt) : s.interest_rounding === "down" ? Math.floor(rawInt) : Math.round(rawInt);
+        document.getElementById("eInterest").value = interest;
+      }
+
+      const afterFixed = received - share - interest - fine;
+      if (afterFixed >= 0) {
+        if (openBal > 0) {
+          const principal = Math.min(openBal, afterFixed);
+          const extra = Math.max(0, afterFixed - principal);
+          document.getElementById("eRepaid").value = principal;
+          document.getElementById("eCredit").value = extra;
+          document.getElementById("eDue").value = 0;
+        } else {
+          document.getElementById("eRepaid").value = 0;
+          document.getElementById("eCredit").value = afterFixed;
+          document.getElementById("eDue").value = 0;
+        }
+      } else {
+        document.getElementById("eRepaid").value = 0;
+        document.getElementById("eCredit").value = 0;
+        document.getElementById("eDue").value = Math.abs(afterFixed);
+      }
+      updateEntryPreview(false);
+    }
+
+    function updateEntryPreview(recalcAuto = true) {
+      const s = currentSheet.settings;
+      const m = currentSheet.month;
+      const share = Number(document.getElementById("eShare").value || 0);
+      const openBal = Number(document.getElementById("eOpenBal").value || 0);
+      const repaid = Number(document.getElementById("eRepaid").value || 0);
+      const rate = Number(s.monthly_interest_rate_pct || 1);
+      const basis = s.interest_basis || "opening";
+      const principal = basis === "closing" ? Math.max(0, openBal - repaid) : openBal;
+
+      let interest = Number(document.getElementById("eInterest").value || 0);
+      if (recalcAuto && !interestManuallyEdited) {
+        const rawInt = principal > 0 ? principal * (rate / 100) : 0;
+        interest = s.interest_rounding === "up" ? Math.ceil(rawInt) : s.interest_rounding === "down" ? Math.floor(rawInt) : Math.round(rawInt);
+        document.getElementById("eInterest").value = interest;
+      }
+
+      let fine = Number(document.getElementById("eFine").value || 0);
+      const payDate = document.getElementById("ePayDate").value;
+      if (recalcAuto && !fineManuallyEdited && payDate) {
+        const dueDay = Number(s.due_day || 20);
+        const lastDay = new Date(m.year, m.month, 0).getDate();
+        const due = new Date(m.year, m.month - 1, Math.min(dueDay, lastDay));
+        const paid = new Date(payDate + "T00:00:00");
+        const days = Math.max(0, Math.round((paid - due) / 86400000));
+        fine = days * Number(s.fine_per_day || 10);
+        document.getElementById("eFine").value = fine;
+      }
+
+      const newLoanBal = Math.max(0, openBal - repaid);
+      document.getElementById("entryLoanContext").textContent = openBal > 0
+        ? `Last month loan: ${fmt(openBal)} · Rate: ${rate}% (${basis})`
+        : "No pending loan from last month";
+      document.getElementById("entryBalanceHint").textContent = openBal > 0
+        ? `Remaining loan after payment: ${fmt(newLoanBal)}`
+        : "";
+
+      const total = Math.max(0, share + repaid + interest + fine);
+      document.getElementById("entryTotalPreview").textContent = fmt(total);
+      const parts = [`${fmt(share)} share`];
+      if (repaid) parts.push(`${fmt(repaid)} principal`);
+      if (interest) parts.push(`${fmt(interest)} int`);
+      if (fine) parts.push(`${fmt(fine)} fine`);
+      document.getElementById("entryFormulaHint").textContent = parts.join(" + ");
+    }
+
+    async function saveEntryModal(forceStatus) {
+      const payload = {
+        share: Number(document.getElementById("eShare").value || 0),
+        original_loan_amount: Number(document.getElementById("eOrigLoan").value || 0),
+        opening_loan_balance: Number(document.getElementById("eOpenBal").value || 0),
+        repaid_amount: Number(document.getElementById("eRepaid").value || 0),
+        payment_date: document.getElementById("ePayDate").value,
+        closing_credit: Number(document.getElementById("eCredit").value || 0),
+        closing_due: Number(document.getElementById("eDue").value || 0),
+        total_share: Number(document.getElementById("eTotalShare").value || 0),
+        paid_status: forceStatus || document.getElementById("eStatus").value,
+        remark: document.getElementById("eRemark").value,
+        auto_calc: true,
+      };
+      if (interestManuallyEdited) payload.interest = Number(document.getElementById("eInterest").value || 0);
+      if (fineManuallyEdited) payload.fine = Number(document.getElementById("eFine").value || 0);
+      await api(`/api/months/${currentMonthId}/entries/${editingMemberId}`, { method: "PUT", body: JSON.stringify(payload) });
+      closeModal("entryModal");
+      toast(forceStatus === "PAID" ? "Saved & marked paid" : "Saved");
+      await loadMonth(currentMonthId);
+    }
+
+    async function openMemberHistoryFromModal() {
+      closeModal("entryModal");
+      await showHistory(editingMemberId);
+    }
+
+    async function showHistory(memberId) {
+      const data = await api(`/api/members/${memberId}/history`);
+      document.getElementById("historyTitle").textContent = `${data.member.sr_no}. ${data.member.name}`;
+      const rows = data.entries.map((e) => `
+        <tr>
+          <td>${MONTHS_EN[e.month]} ${e.year}</td>
+          <td class="r">${fmt(e.share)}</td>
+          <td class="r">${fmt(e.repaid_amount)}</td>
+          <td class="r">${fmt(e.interest)}</td>
+          <td class="r">${fmt(e.fine)}</td>
+          <td class="r"><strong>${fmt(e.total_payable)}</strong></td>
+          <td class="c"><span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">${e.paid_status}</span></td>
+        </tr>`).join("");
+      document.getElementById("historyBody").innerHTML = `
+        <table><thead><tr><th>Month</th><th class="r">Share</th><th class="r">Repaid</th><th class="r">Interest</th><th class="r">Fine</th><th class="r">Total</th><th class="c">Status</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="7" class="c muted">No history yet.</td></tr>'}</tbody></table>`;
+      document.getElementById("historyModal").classList.add("open");
+    }
+
+    function openMonthMetaModal() {
+      const m = currentSheet.month;
+      document.getElementById("mDate").value = m.meeting_date;
+      document.getElementById("mOpenCash").value = m.opening_cash;
+      document.getElementById("mExtraAdj").value = m.extra_adjustment;
+      document.getElementById("mExtraNote").value = m.extra_note || "";
+      document.getElementById("cashModal").classList.add("open");
+    }
+
+    async function saveMonthMeta() {
+      await api(`/api/months/${currentMonthId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          meeting_date: document.getElementById("mDate").value,
+          opening_cash: Number(document.getElementById("mOpenCash").value || 0),
+          extra_adjustment: Number(document.getElementById("mExtraAdj").value || 0),
+          extra_note: document.getElementById("mExtraNote").value,
+        }),
+      });
+      closeModal("cashModal");
+      toast("Cash summary saved");
+      await loadMonth(currentMonthId);
+    }
+
+    async function rolloverMonth() {
+      if (!confirm("Close this month and create the next month? An automatic backup snapshot will be saved first.")) return;
+      const next = await api(`/api/months/${currentMonthId}/rollover`, { method: "POST", body: "{}" });
+      months = await api("/api/months");
+      document.getElementById("monthSelect").innerHTML = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year}</option>`).join("");
+      await loadMonth(next.month.id);
+      toast("Month rolled over & backup saved");
+    }
+
+    function openAddLoanModal() {
+      document.getElementById("loanMemberSelect").innerHTML = currentSheet.entries
+        .map((e) => `<option value="${e.member_id}">${e.sr_no}. ${esc(e.name)}</option>`).join("");
+      document.getElementById("loanModal").classList.add("open");
+    }
+
+    async function addLoan() {
+      const amount = Number(document.getElementById("loanAmount").value || 0);
+      if (!amount) return alert("Enter loan amount");
+      await api(`/api/months/${currentMonthId}/loans`, {
+        method: "POST",
+        body: JSON.stringify({
+          member_id: Number(document.getElementById("loanMemberSelect").value),
+          amount,
+          term_months: document.getElementById("loanTerm").value ? Number(document.getElementById("loanTerm").value) : 0,
+          purpose: document.getElementById("loanPurpose").value,
+          status: document.getElementById("loanStatus").value,
+        }),
+      });
+      document.getElementById("loanAmount").value = "";
+      document.getElementById("loanTerm").value = "";
+      document.getElementById("loanPurpose").value = "";
+      closeModal("loanModal");
+      toast("Loan added");
+      await loadMonth(currentMonthId);
+    }
+
+    async function approveLoan(id) {
+      await api(`/api/loans/${id}`, { method: "PATCH", body: JSON.stringify({ status: "APPROVED" }) });
+      toast("Loan approved");
+      await loadMonth(currentMonthId);
+    }
+
+    async function deleteLoan(id) {
+      if (!confirm("Delete this loan?")) return;
+      await api(`/api/loans/${id}`, { method: "DELETE" });
+      await loadMonth(currentMonthId);
+    }
+
+    function openExportModal() {
+      const opts = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year} (${m.status})</option>`);
+      opts.push(`<option value="all">All Months (Complete Archive)</option>`);
+      const sel = document.getElementById("exportTarget");
+      sel.innerHTML = opts.join("");
+      sel.value = String(currentMonthId);
+      document.getElementById("exportModal").classList.add("open");
+    }
+
+    function runExport(kind) {
+      const target = document.getElementById("exportTarget").value;
+      const q = societyQuery();
+      if (kind === "pdf") window.open(`${API_BASE}/report/${target}?${q}&print=1`, "_blank");
+      if (kind === "preview") window.open(`${API_BASE}/report/${target}?${q}`, "_blank");
+      if (kind === "csv") window.location = target === "all" ? `${API_BASE}/api/export/all.csv?${q}` : `${API_BASE}/api/months/${target}/export?${q}`;
+      if (kind === "copy") { navigator.clipboard.writeText(`${API_BASE}/report/${target}?${q}`); toast("Report link copied"); }
+      closeModal("exportModal");
+    }
+
+    async function openWhatsappModal() {
+      const d = await api(`/api/months/${currentMonthId}/whatsapp`);
+      document.getElementById("waRem").value = d.reminder_mr;
+      document.getElementById("waSum").value = d.summary_en;
+      document.getElementById("waModal").classList.add("open");
+    }
+
+    function copyEl(id) {
+      const el = document.getElementById(id);
+      el.select();
+      navigator.clipboard.writeText(el.value);
+      toast("Copied!");
+    }
+
+    async function openMembersModal() {
+      const list = await api("/api/members");
+      const totalShares = list.reduce((a, m) => a + Number(m.total_share || 0), 0);
+      const totalLoans = list.reduce((a, m) => a + Number(m.current_loan_balance || 0), 0);
+      const totalInt = list.reduce((a, m) => a + Number(m.total_interest_paid || 0), 0);
+      const maxM = Number((currentSheet && currentSheet.settings.max_members) || 0);
+      const isFull = maxM > 0 && list.length >= maxM;
+      const formEl = document.getElementById("addMemberForm");
+      const limitBanner = document.getElementById("memberLimitBanner");
+      formEl.classList.toggle("hidden", readOnly() || isFull);
+      limitBanner.classList.toggle("hidden", !isFull);
+      if (isFull) {
+        limitBanner.innerHTML = lang === "en"
+          ? `<span><strong>Member limit reached (${list.length}/${maxM}).</strong> Increase Max Members in Settings to add more.</span>`
+          : `<span><strong>सभासद मर्यादा पूर्ण (${list.length}/${maxM}).</strong> अधिक सभासद जोडण्यासाठी सेटिंग्जमध्ये मर्यादा वाढवा.</span>`;
+      }
+      const capLabel = maxM > 0 ? `<strong>${list.length} / ${maxM}</strong>` : `<strong>${list.length}</strong>`;
+      document.getElementById("membersList").innerHTML = `
+        <div class="muted" style="margin-bottom:10px;">
+          ${capLabel} members · Total Shares: <strong>${fmt(totalShares)}</strong> · Active Loans: <strong>${fmt(totalLoans)}</strong> · Interest Paid: <strong>${fmt(totalInt)}</strong>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Member</th>
+                <th class="r">Total Share</th>
+                <th class="r">Loan Balance</th>
+                <th class="r">Interest Paid</th>
+                <th class="c">Paid Months</th>
+                <th class="r"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((m) => {
+                const sub = [];
+                if (m.phone) sub.push(esc(m.phone));
+                if (m.loans_taken) sub.push(`${m.loans_taken} loan(s)`);
+                if (m.closing_credit) sub.push(`<span class="credit-txt">${fmt(m.closing_credit)} credit</span>`);
+                if (m.closing_due) sub.push(`<span class="due-txt">${fmt(m.closing_due)} due</span>`);
+                return `
+                  <tr>
+                    <td class="muted">${m.sr_no}</td>
+                    <td>
+                      <strong>${esc(m.name)}</strong>
+                      ${sub.length ? `<div class="breakdown">${sub.join(" · ")}</div>` : ""}
+                    </td>
+                    <td class="r">${fmt(m.total_share)}</td>
+                    <td class="r">${m.current_loan_balance ? `<strong>${fmt(m.current_loan_balance)}</strong>` : '<span class="muted">—</span>'}</td>
+                    <td class="r">${m.total_interest_paid ? fmt(m.total_interest_paid) : '<span class="muted">—</span>'}</td>
+                    <td class="c">${m.months_paid}/${m.months_recorded}</td>
+                    <td class="r"><button class="btn-ghost btn-sm" onclick="closeModal('membersModal');showHistory(${m.id})">History</button></td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      document.getElementById("membersModal").classList.add("open");
+    }
+
+    async function addMember() {
+      const name = document.getElementById("newMemberName").value.trim();
+      if (!name) return alert("Enter member name");
+      try {
+        await api("/api/members", {
+          method: "POST",
+          body: JSON.stringify({ sr_no: document.getElementById("newMemberSr").value || null, name, phone: document.getElementById("newMemberPhone").value }),
+        });
+      } catch (err) {
+        toast(err.message);
+        return openMembersModal();
+      }
+      document.getElementById("newMemberName").value = "";
+      document.getElementById("newMemberPhone").value = "";
+      document.getElementById("newMemberSr").value = "";
+      toast("Member added");
+      await openMembersModal();
+      await loadMonth(currentMonthId);
+    }
+
+    async function openBackupsModal() {
+      const list = await api("/api/backups");
+      document.getElementById("backupsList").innerHTML = list.length
+        ? `<table><thead><tr><th>Snapshot</th><th>Reason</th><th class="r">Size</th><th class="r">Actions</th></tr></thead><tbody>` +
+          list.map((b) => `<tr><td><code style="font-size:12px;">${esc(b.filename)}</code></td><td><span class="note-badge">${esc(b.reason)}</span></td><td class="r">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">↓</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">✕</button></td></tr>`).join("") +
+          `</tbody></table>`
+        : `<div class="muted">No backups yet.</div>`;
+      document.getElementById("backupsModal").classList.add("open");
+    }
+
+    async function createBackup() {
+      await api("/api/backups", { method: "POST", body: JSON.stringify({ reason: "manual" }) });
+      toast("Snapshot saved");
+      await openBackupsModal();
+    }
+
+    async function restoreBackup(name) {
+      if (!confirm(`Restore "${name}"? Current data will be backed up first.`)) return;
+      await api(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST", body: "{}" });
+      closeModal("backupsModal");
+      toast("Backup restored");
+      await init();
+    }
+
+    async function deleteBackup(name) {
+      if (!confirm(`Delete "${name}"?`)) return;
+      await api(`/api/backups/${encodeURIComponent(name)}`, { method: "DELETE" });
+      await openBackupsModal();
+    }
+
+    async function openSettings() {
+      const s = await api("/api/settings");
+      document.getElementById("sNameEn").value = s.society_name || "";
+      document.getElementById("sNameLocal").value = s.society_name_local || "";
+      document.getElementById("sCurrency").value = s.currency || "₹";
+      document.getElementById("sLocale").value = s.locale || "en-IN";
+      document.getElementById("sShare").value = s.monthly_share || "1000";
+      document.getElementById("sRate").value = s.monthly_interest_rate_pct || "1.0";
+      document.getElementById("sInterestBasis").value = s.interest_basis || "opening";
+      document.getElementById("sInterestRounding").value = s.interest_rounding || "nearest";
+      document.getElementById("sFinePerDay").value = s.fine_per_day || "10";
+      document.getElementById("sDueDay").value = s.due_day || "20";
+      document.getElementById("sMeetingDay").value = s.default_meeting_day || "21";
+      document.getElementById("sMaxMembers").value = s.max_members ?? "30";
+      document.getElementById("sSharePlan").value = s.share_plan_months || "36";
+      document.getElementById("sBackupFreq").value = s.auto_backup_frequency || "daily";
+      document.getElementById("sBackupKeep").value = s.auto_backup_keep || "10";
+      document.getElementById("sReminderFooter").value = s.custom_reminder_footer || "";
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    async function saveSettings() {
+      await api("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          society_name: document.getElementById("sNameEn").value,
+          society_name_local: document.getElementById("sNameLocal").value,
+          currency: document.getElementById("sCurrency").value || "₹",
+          locale: document.getElementById("sLocale").value || "en-IN",
+          monthly_share: document.getElementById("sShare").value,
+          monthly_interest_rate_pct: document.getElementById("sRate").value,
+          interest_basis: document.getElementById("sInterestBasis").value,
+          interest_rounding: document.getElementById("sInterestRounding").value,
+          fine_per_day: document.getElementById("sFinePerDay").value,
+          due_day: document.getElementById("sDueDay").value,
+          default_meeting_day: document.getElementById("sMeetingDay").value,
+          max_members: document.getElementById("sMaxMembers").value,
+          share_plan_months: document.getElementById("sSharePlan").value,
+          auto_backup_frequency: document.getElementById("sBackupFreq").value,
+          auto_backup_keep: document.getElementById("sBackupKeep").value,
+          custom_reminder_footer: document.getElementById("sReminderFooter").value,
+        }),
+      });
+      closeModal("settingsModal");
+      toast("Settings saved");
+      await loadSocieties();
+      await loadMonth(currentMonthId);
+    }
+
+    async function openNewMonthModal() {
+      const defs = await api("/api/months/next-defaults");
+      document.getElementById("nmYear").value = defs.year;
+      document.getElementById("nmMonth").value = defs.month;
+      document.getElementById("nmCash").value = defs.opening_cash;
+      document.getElementById("nmDate").value = defs.meeting_date;
+      document.getElementById("nmHint").textContent = defs.source
+        ? `Auto-filled from ${defs.source} closing balance (${fmt(defs.opening_cash)}).`
+        : "First month — enter your starting opening cash balance.";
+      document.getElementById("newMonthModal").classList.add("open");
+    }
+
+    async function createNewMonth() {
+      const m = await api("/api/months", {
+        method: "POST",
+        body: JSON.stringify({
+          year: Number(document.getElementById("nmYear").value),
+          month: Number(document.getElementById("nmMonth").value),
+          opening_cash: Number(document.getElementById("nmCash").value || 0),
+          meeting_date: document.getElementById("nmDate").value,
+        }),
+      });
+      closeModal("newMonthModal");
+      months = await api("/api/months");
+      document.getElementById("monthSelect").innerHTML = months.map((x) => `<option value="${x.id}">${MONTHS_EN[x.month]} ${x.year}</option>`).join("");
+      await loadMonth(m.id);
+      toast("Month created");
+    }
+
+    function openLockModal() {
+      const body = document.getElementById("lockBody");
+      const title = document.getElementById("lockTitle");
+      if (authState.pin_enabled && !authState.unlocked) {
+        title.textContent = "Unlock Treasurer Mode";
+        body.innerHTML = `<p class="muted">Enter PIN to edit records.</p><div style="display:flex;gap:8px;"><input id="pinIn" type="password" inputmode="numeric" placeholder="PIN" style="flex:1;" /><button class="btn-primary" onclick="unlockPin()">Unlock</button></div>`;
+      } else if (authState.pin_enabled) {
+        title.textContent = "Treasurer Lock";
+        body.innerHTML = `<p class="muted">Editing is currently unlocked.</p><div style="display:flex;gap:8px;margin-bottom:10px;"><button class="btn-ghost" onclick="lockNow()">Lock Now</button><button class="btn-danger" onclick="removePin()">Remove PIN</button></div><div style="display:flex;gap:8px;"><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN" style="flex:1;" /><button class="btn-primary" onclick="setPin()">Change</button></div>`;
+      } else {
+        title.textContent = "Enable Treasurer PIN";
+        body.innerHTML = `<p class="muted">Protect edits with a PIN while keeping viewing open.</p><div style="display:flex;gap:8px;"><input id="newPin" type="password" inputmode="numeric" placeholder="e.g. 1234" style="flex:1;" /><button class="btn-primary" onclick="setPin()">Enable</button></div>`;
+      }
+      document.getElementById("lockModal").classList.add("open");
+    }
+
+    async function unlockPin() {
+      try {
+        const res = await api("/api/auth/unlock", { method: "POST", body: JSON.stringify({ pin: document.getElementById("pinIn").value }) });
+        treasurerToken = res.token || "";
+        sessionStorage.setItem(`treasurer_token_${activeSocietyId}`, treasurerToken);
+        await refreshAuth();
+        closeModal("lockModal");
+        toast("Unlocked");
+        renderAll();
+      } catch (e) { alert(e.message); }
+    }
+    async function lockNow() {
+      await api("/api/auth/lock", { method: "POST", body: "{}" });
+      treasurerToken = "";
+      sessionStorage.removeItem(`treasurer_token_${activeSocietyId}`);
+      await refreshAuth();
+      closeModal("lockModal");
+      toast("Locked (read-only)");
+      renderAll();
+    }
+    async function setPin() {
+      const pin = document.getElementById("newPin").value.trim();
+      if (!pin) return alert("Enter a PIN");
+      const res = await api("/api/auth/pin", { method: "POST", body: JSON.stringify({ pin }) });
+      treasurerToken = res.token || "";
+      sessionStorage.setItem(`treasurer_token_${activeSocietyId}`, treasurerToken);
+      await refreshAuth();
+      closeModal("lockModal");
+      toast("PIN saved");
+      renderAll();
+    }
+    async function removePin() {
+      await api("/api/auth/pin", { method: "POST", body: JSON.stringify({ pin: "" }) });
+      treasurerToken = "";
+      sessionStorage.removeItem(`treasurer_token_${activeSocietyId}`);
+      await refreshAuth();
+      closeModal("lockModal");
+      toast("PIN removed");
+      renderAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
