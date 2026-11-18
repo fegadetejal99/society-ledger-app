@@ -1,0 +1,247 @@
+import json
+import threading
+import urllib.request
+
+from society_ledger.db import SocietyDB
+from society_ledger.server import create_server
+
+
+def _req(url: str, method: str = "GET", payload=None, headers=None):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req_headers = {"Content-Type": "application/json"} if payload is not None else {}
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    with urllib.request.urlopen(req) as resp:
+        return resp.status, resp.read().decode("utf-8")
+
+
+def test_full_ledger_workflow_and_rollover(tmp_path):
+    db_file = tmp_path / "test_society.db"
+    server = create_server(db_file, host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        # 1. Create member & month
+        code, body = _req(f"{base}/api/members", "POST", {"name": "Test Member", "sr_no": 1})
+        assert code == 201
+        member_id = json.loads(body)["id"]
+
+        code, body = _req(f"{base}/api/months", "POST", {"year": 2025, "month": 12, "opening_cash": 100000})
+        assert code == 201
+        month_id = json.loads(body)["id"]
+
+        # 2. Update entry with auto 1% interest on opening balance 50,000 -> 500
+        code, body = _req(
+            f"{base}/api/months/{month_id}/entries/{member_id}",
+            "PUT",
+            {
+                "share": 1000,
+                "original_loan_amount": 50000,
+                "opening_loan_balance": 50000,
+                "repaid_amount": 2000,
+                "fine": 20,
+                "total_share": 36000,
+                "paid_status": "PAID",
+            },
+        )
+        assert code == 200
+        entry = json.loads(body)
+        assert entry["interest"] == 500
+        assert entry["closing_loan_balance"] == 48000
+        assert entry["total_payable"] == 3520
+
+        # 3. Record approved loan of 20,000
+        code, body = _req(
+            f"{base}/api/months/{month_id}/loans",
+            "POST",
+            {"member_id": member_id, "amount": 20000, "purpose": "Medical", "status": "APPROVED"},
+        )
+        assert code == 201
+
+        # 4. Rollover to Jan 2026: closing cash = 100000 + 3520 - 20000 = 83520
+        #    opening balance = 48000 + 20000 = 68000 -> interest = 680
+        code, body = _req(f"{base}/api/months/{month_id}/rollover", "POST", {})
+        assert code == 201
+        next_sheet = json.loads(body)
+        assert next_sheet["month"]["year"] == 2026
+        assert next_sheet["month"]["month"] == 1
+        assert next_sheet["month"]["opening_cash"] == 83520
+        next_entry = next_sheet["entries"][0]
+        assert next_entry["opening_loan_balance"] == 68000
+        assert next_entry["interest"] == 680
+        assert next_entry["total_share"] == 37000
+
+        # 5. CSV export & WhatsApp generator work
+        code, csv_text = _req(f"{base}/api/months/{month_id}/export")
+        assert code == 200
+        assert "Test Member" in csv_text
+
+        code, wa_body = _req(f"{base}/api/months/{next_sheet['month']['id']}/whatsapp")
+        assert code == 200
+        assert "जानेवारी 2026" in json.loads(wa_body)["reminder_mr"]
+
+        # 6. Shareable A4 PDF report page works (single month + all months archive)
+        code, report_html = _req(f"{base}/report/{month_id}")
+        assert code == 200
+        assert "Save / Export PDF" in report_html
+        assert "Test Member" in report_html
+        assert "83,520" in report_html
+
+        code, all_html = _req(f"{base}/report/all")
+        assert code == 200
+        assert "Complete Archive Report" in all_html
+        assert "December 2025" in all_html
+        assert "January 2026" in all_html
+
+        code, all_csv = _req(f"{base}/api/export/all.csv")
+        assert code == 200
+        assert "2025,December" in all_csv
+        assert "2026,January" in all_csv
+
+        # 7. Auto-backup created during rollover & one-click restore works
+        code, backups_body = _req(f"{base}/api/backups")
+        assert code == 200
+        backups = json.loads(backups_body)
+        assert any(b["reason"] == "pre-rollover-2025-12" for b in backups)
+        pre_rollover_name = next(b["filename"] for b in backups if b["reason"] == "pre-rollover-2025-12")
+
+        # Restore pre-rollover snapshot -> January 2026 disappears and safety pre-restore backup is saved
+        code, restore_body = _req(f"{base}/api/backups/{pre_rollover_name}/restore", "POST", {})
+        assert code == 200
+        restore_res = json.loads(restore_body)
+        assert restore_res["safety_backup"]["reason"] == "pre-restore"
+
+        code, months_after = _req(f"{base}/api/months")
+        assert code == 200
+        parsed_months = json.loads(months_after)
+        assert len(parsed_months) == 1
+        assert parsed_months[0]["month"] == 12
+        assert parsed_months[0]["status"] == "OPEN"
+
+        # Path traversal is rejected
+        import urllib.error
+        try:
+            _req(f"{base}/api/backups/..%2Fsecret.db/restore", "POST", {})
+            assert False, "Expected HTTP 400 for invalid backup filename"
+        except urllib.error.HTTPError as err:
+            assert err.code == 400
+
+        # 8. Auto late fine by payment date (paid Dec 22 vs due Dec 20 at ₹10/day -> ₹20)
+        #    and Credit/Due carry-forward into next month
+        code, entry_body = _req(
+            f"{base}/api/months/{month_id}/entries/{member_id}",
+            "PUT",
+            {"payment_date": "2025-12-22", "closing_credit": 100, "closing_due": 0, "auto_calc": True},
+        )
+        assert code == 200
+        updated = json.loads(entry_body)
+        assert updated["fine"] == 20
+        assert updated["closing_credit"] == 100
+
+        code, rollover2 = _req(f"{base}/api/months/{month_id}/rollover", "POST", {})
+        assert code == 201
+        r2_entry = json.loads(rollover2)["entries"][0]
+        assert r2_entry["opening_credit"] == 100
+        # share 1000 + interest 680 - opening_credit 100 = 1580
+        assert r2_entry["total_payable"] == 1580
+
+        # 9. Treasurer PIN lock: read remains open, writes return 403 until unlocked
+        code, pin_body = _req(f"{base}/api/auth/pin", "POST", {"pin": "4321"})
+        assert code == 200
+        token = json.loads(pin_body)["token"]
+        assert token
+
+        # Ensure PIN hash never leaks in /api/settings
+        code, settings_body = _req(f"{base}/api/settings")
+        assert "treasurer_pin_hash" not in json.loads(settings_body)
+
+        # Read works without token
+        code, _ = _req(f"{base}/api/months")
+        assert code == 200
+
+        # Write blocked without token
+        try:
+            _req(f"{base}/api/members", "POST", {"name": "Blocked Member"})
+            assert False, "Expected HTTP 403 when locked"
+        except urllib.error.HTTPError as err:
+            assert err.code == 403
+
+        # Wrong PIN rejected with 401
+        try:
+            _req(f"{base}/api/auth/unlock", "POST", {"pin": "0000"})
+            assert False, "Expected HTTP 401 for wrong PIN"
+        except urllib.error.HTTPError as err:
+            assert err.code == 401
+
+        # Unlock succeeds & write works with X-Treasurer-Token
+        code, unlock_body = _req(f"{base}/api/auth/unlock", "POST", {"pin": "4321"})
+        assert code == 200
+        tok2 = json.loads(unlock_body)["token"]
+        code, _ = _req(f"{base}/api/members", "POST", {"name": "Allowed Member"}, headers={"X-Treasurer-Token": tok2})
+        assert code == 201
+
+        # 10. New-month defaults auto-fill from latest closing balance & members include share/loan stats
+        code, defs_body = _req(f"{base}/api/months/next-defaults")
+        assert code == 200
+        defs = json.loads(defs_body)
+        assert defs["year"] == 2026
+        assert defs["month"] == 2
+        assert defs["source"] == "January 2026"
+
+        code, members_body = _req(f"{base}/api/members")
+        assert code == 200
+        members_list = json.loads(members_body)
+        tm = next(m for m in members_list if m["name"] == "Test Member")
+        assert tm["total_share"] == 37000
+        assert tm["current_loan_balance"] == 68000
+        assert tm["total_interest_paid"] == 500
+
+        # 11. Multi-society isolation: second society has separate DB, members, and reports
+        code, soc_body = _req(
+            f"{base}/api/societies",
+            "POST",
+            {"name": "Second Group", "currency": "$", "monthly_share": 500, "start_year": 2026, "start_month": 3},
+        )
+        assert code == 201
+        soc2_id = json.loads(soc_body)["id"]
+        assert soc2_id == "second-group"
+
+        code, _ = _req(
+            f"{base}/api/members",
+            "POST",
+            {"name": "Second Society Member"},
+            headers={"X-Society-Id": soc2_id},
+        )
+        assert code == 201
+
+        # Verify default society does NOT see second society's member
+        code, def_members = _req(f"{base}/api/members")
+        assert all(m["name"] != "Second Society Member" for m in json.loads(def_members))
+
+        # Verify second society sees only its own member and settings
+        code, soc2_members = _req(f"{base}/api/members", headers={"X-Society-Id": soc2_id})
+        assert [m["name"] for m in json.loads(soc2_members)] == ["Second Society Member"]
+        code, soc2_settings = _req(f"{base}/api/settings?society={soc2_id}")
+        assert json.loads(soc2_settings)["currency"] == "$"
+
+        # Verify societies list includes both
+        code, soc_list_body = _req(f"{base}/api/societies")
+        assert code == 200
+        ids = {s["id"] for s in json.loads(soc_list_body)}
+        assert {"default", "second-group"} <= ids
+
+        # Delete non-default society works; deleting default is rejected
+        code, _ = _req(f"{base}/api/societies/{soc2_id}", "DELETE")
+        assert code == 200
+        try:
+            _req(f"{base}/api/societies/default", "DELETE")
+            assert False, "Expected HTTP 400 when deleting default society"
+        except urllib.error.HTTPError as err:
+            assert err.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
