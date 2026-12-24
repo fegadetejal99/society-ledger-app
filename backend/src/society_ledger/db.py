@@ -110,6 +110,7 @@ DEFAULT_SETTINGS = {
     "share_plan_months": "36",
     "auto_backup_frequency": "daily",
     "auto_backup_keep": "10",
+    "whatsapp_country_code": "91",
     "custom_reminder_footer": "Please submit your payment before the due date and share confirmation.",
 }
 
