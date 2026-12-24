@@ -169,8 +169,8 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
         )
     loans_section = (
         f"<div class='sub-box'><h3>Loans ({len(sheet['loans'])})</h3>"
-        f"<table><thead><tr><th class='l'>Sr</th><th class='l'>Member</th><th>Amount</th><th>Term</th><th class='l'>Purpose</th><th>Status</th></tr></thead>"
-        f"<tbody>{''.join(loan_rows)}</tbody></table></div>"
+        f"<div class='table-scroll'><table><thead><tr><th class='l'>Sr</th><th class='l'>Member</th><th>Amount</th><th>Term</th><th class='l'>Purpose</th><th>Status</th></tr></thead>"
+        f"<tbody>{''.join(loan_rows)}</tbody></table></div></div>"
         if loan_rows
         else "<div class='sub-box'><h3>Loans</h3><div style='color:#666;font-size:11px;'>No loans recorded this month.</div></div>"
     )
@@ -250,11 +250,21 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
     .sub-box h3 {{ margin: 0 0 5px; font-size: 11px; color: #14532d; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }}
     .rrow {{ display: flex; justify-content: space-between; padding: 2px 0; font-size: 10px; border-bottom: 1px dashed #e2e8f0; }}
     .rrow.final {{ border-bottom: none; border-top: 1.5px solid #14532d; font-weight: 800; font-size: 11.5px; color: #14532d; padding-top: 4px; margin-top: 2px; }}
-    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; }}
+    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
+    @media screen and (max-width: 680px) {{
+      .toolbar {{ padding: 10px 12px; }}
+      .page {{ margin: 8px; padding: 10px; }}
+      .report-header {{ flex-direction: column; gap: 4px; }}
+      .report-header .meta {{ text-align: left; }}
+      .bottom-grid {{ grid-template-columns: 1fr; }}
+      .foot {{ flex-direction: column; }}
+    }}
     @media print {{
       body {{ background: #fff; }}
       .toolbar {{ display: none !important; }}
       .page {{ max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }}
+      .table-scroll {{ overflow: visible; }}
     }}
   </style>
 </head>
@@ -278,6 +288,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
       </div>
     </div>
 
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -303,6 +314,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
         </tr>
       </tbody>
     </table>
+    </div>
 
     <div class="bottom-grid">
       <div class="sub-box">
@@ -419,12 +431,22 @@ def build_all_reports_html(db: SocietyDB, auto_print: bool = False) -> str:
     .sub-box h3 {{ margin: 0 0 5px; font-size: 11px; color: #14532d; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }}
     .rrow {{ display: flex; justify-content: space-between; padding: 2px 0; font-size: 10px; border-bottom: 1px dashed #e2e8f0; }}
     .rrow.final {{ border-bottom: none; border-top: 1.5px solid #14532d; font-weight: 800; font-size: 11.5px; color: #14532d; padding-top: 4px; margin-top: 2px; }}
-    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; }}
+    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
+    @media screen and (max-width: 680px) {{
+      .toolbar {{ padding: 10px 12px; }}
+      .page {{ margin: 8px; padding: 10px; }}
+      .report-header {{ flex-direction: column; gap: 4px; }}
+      .report-header .meta {{ text-align: left; }}
+      .bottom-grid {{ grid-template-columns: 1fr; }}
+      .foot {{ flex-direction: column; }}
+    }}
     @media print {{
       body {{ background: #fff; }}
       .toolbar {{ display: none !important; }}
       .page {{ max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }}
       .page-break {{ page-break-after: always; }}
+      .table-scroll {{ overflow: visible; }}
     }}
   </style>
 </head>
