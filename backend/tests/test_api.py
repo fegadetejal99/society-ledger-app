@@ -3,7 +3,7 @@ import threading
 import urllib.request
 
 from society_ledger.db import SocietyDB
-from society_ledger.server import create_server
+from society_ledger.server import _build_member_whatsapp_text, create_server
 
 
 def _req(url: str, method: str = "GET", payload=None, headers=None):
@@ -16,6 +16,120 @@ def _req(url: str, method: str = "GET", payload=None, headers=None):
         return resp.status, resp.read().decode("utf-8")
 
 
+def test_paid_member_message_still_prompts_for_outstanding_loan():
+    entry = {
+        "name": "Test Member",
+        "paid_status": "PAID",
+        "paid_amount": 1000,
+        "total_payable": 1000,
+        "closing_loan_balance": 5000,
+        "repaid_amount": 0,
+    }
+    month = {"month": 12, "year": 2025}
+    settings = {"society_name": "Test Society", "currency": "₹", "due_day": "20"}
+
+    text = _build_member_whatsapp_text(entry, month, settings, lang="en")
+
+    assert "Remaining Loan: ₹5,000" in text
+    assert "agreed loan repayment" in text
+    entry["closing_loan_balance"] = 0
+    no_loan_text = _build_member_whatsapp_text(entry, month, settings, lang="en")
+    assert "agreed loan repayment" not in no_loan_text
+    entry["paid_amount"] = 0
+    assert "₹1,000" not in _build_member_whatsapp_text(entry, month, settings, lang="en")
+
+
+def test_loan_history_includes_pending_requests(tmp_path):
+    server = create_server(tmp_path / "pending-loan.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, member_body = _req(f"{base}/api/members", "POST", {"name": "Pending Borrower"})
+        assert code == 201
+        member_id = json.loads(member_body)["id"]
+        code, month_body = _req(f"{base}/api/months", "POST", {"year": 2026, "month": 1})
+        assert code == 201
+        month_id = json.loads(month_body)["id"]
+        code, _ = _req(
+            f"{base}/api/months/{month_id}/loans",
+            "POST",
+            {"member_id": member_id, "amount": 12000, "purpose": "Education", "status": "REQUESTED"},
+        )
+        assert code == 201
+
+        code, history_body = _req(f"{base}/api/loans/history")
+        assert code == 200
+        history = json.loads(history_body)
+        assert history["summary"]["borrower_count"] == 1
+        assert history["summary"]["active_borrowers"] == 0
+        assert history["summary"]["pending_requests"] == 1
+        assert history["borrowers"][0]["current_status"] == "PENDING"
+        assert history["history"][0]["status"] == "REQUESTED"
+
+        code, disbursed_body = _req(
+            f"{base}/api/loans/{history['history'][0]['id']}",
+            "PATCH",
+            {"status": "DISBURSED"},
+        )
+        assert code == 200
+        assert json.loads(disbursed_body)["status"] == "DISBURSED"
+        code, history_body = _req(f"{base}/api/loans/history")
+        assert code == 200
+        history = json.loads(history_body)
+        assert history["summary"]["pending_requests"] == 0
+        assert history["borrowers"][0]["current_status"] == "ACTIVE"
+        assert history["borrowers"][0]["current_loan_balance"] == 12000
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_removing_treasurer_pin_requires_current_pin(tmp_path):
+    server = create_server(tmp_path / "pin-removal.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, pin_body = _req(f"{base}/api/auth/pin", "POST", {"pin": "4321"})
+        assert code == 200
+        token = json.loads(pin_body)["token"]
+        headers = {"X-Treasurer-Token": token}
+
+        try:
+            _req(
+                f"{base}/api/auth/pin",
+                "POST",
+                {"pin": "", "current_pin": "0000"},
+                headers=headers,
+            )
+            assert False, "Expected HTTP 401 for incorrect current PIN"
+        except urllib.error.HTTPError as err:
+            assert err.code == 401
+
+        code, status_body = _req(f"{base}/api/auth/status")
+        assert code == 200
+        assert json.loads(status_body)["pin_enabled"] is True
+
+        code, removed_body = _req(
+            f"{base}/api/auth/pin",
+            "POST",
+            {"pin": "", "current_pin": "4321"},
+            headers=headers,
+        )
+        assert code == 200
+        assert json.loads(removed_body)["pin_enabled"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_full_ledger_workflow_and_rollover(tmp_path):
     db_file = tmp_path / "test_society.db"
     server = create_server(db_file, host="127.0.0.1", port=0)
@@ -26,9 +140,15 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
 
     try:
         # 1. Create member & month
-        code, body = _req(f"{base}/api/members", "POST", {"name": "Test Member", "sr_no": 1})
+        code, body = _req(
+            f"{base}/api/members",
+            "POST",
+            {"name": "Test Member", "sr_no": 1, "phone": "+91 9876543210"},
+        )
         assert code == 201
-        member_id = json.loads(body)["id"]
+        created_member = json.loads(body)
+        member_id = created_member["id"]
+        assert created_member["phone"] == "+91 9876543210"
 
         code, body = _req(f"{base}/api/months", "POST", {"year": 2025, "month": 12, "opening_cash": 100000})
         assert code == 201
@@ -58,9 +178,23 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         code, body = _req(
             f"{base}/api/months/{month_id}/loans",
             "POST",
-            {"member_id": member_id, "amount": 20000, "purpose": "Medical", "status": "APPROVED"},
+            {"member_id": member_id, "amount": 20000, "purpose": "Medical", "status": "DISBURSED"},
         )
         assert code == 201
+
+        code, history_body = _req(f"{base}/api/loans/history")
+        assert code == 200
+        loan_history = json.loads(history_body)
+        assert loan_history["summary"]["borrower_count"] == 1
+        assert loan_history["summary"]["active_borrowers"] == 1
+        assert loan_history["summary"]["total_current_outstanding"] == 68000
+        assert loan_history["borrowers"][0]["loans_taken"] == 2
+        assert {loan["status"] for loan in loan_history["history"]} == {"DISBURSED", "LEGACY"}
+
+        code, wa_body = _req(f"{base}/api/months/{month_id}/whatsapp")
+        assert code == 200
+        current_month_message = json.loads(wa_body)["members"][0]["message_en"]
+        assert "Remaining Loan: ₹68,000" in current_month_message
 
         # 4. Rollover to Jan 2026: closing cash = 100000 + 3520 - 20000 = 83520
         #    opening balance = 48000 + 20000 = 68000 -> interest = 680
@@ -82,7 +216,13 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
 
         code, wa_body = _req(f"{base}/api/months/{next_sheet['month']['id']}/whatsapp")
         assert code == 200
-        assert "जानेवारी 2026" in json.loads(wa_body)["reminder_mr"]
+        whatsapp = json.loads(wa_body)
+        assert "जानेवारी 2026" in whatsapp["reminder_mr"]
+        member_message = whatsapp["members"][0]
+        assert member_message["normalized_phone"] == "919876543210"
+        assert "agreed loan repayment" in member_message["message_en"]
+        assert "Total Payable" not in member_message["message_en"]
+        assert "Test Member - ₹" not in whatsapp["reminder_en"]
 
         # 6. Shareable A4 PDF report page works (single month + all months archive)
         code, report_html = _req(f"{base}/report/{month_id}")

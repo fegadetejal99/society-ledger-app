@@ -20,6 +20,7 @@ from society_ledger.calculator import (
     calculate_next_opening_balance,
     calculate_row_total,
 )
+from society_ledger.loan_history import build_loan_history
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -382,6 +383,55 @@ class SocietyDB:
                 "entries": [dict(r) for r in entries],
                 "loans": [dict(r) for r in loans],
             }
+
+    def get_loan_history(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            members = [
+                dict(row) for row in conn.execute(
+                    "SELECT id, sr_no, name FROM members ORDER BY sr_no, id"
+                ).fetchall()
+            ]
+            loan_rows = [
+                dict(row) for row in conn.execute(
+                    """
+                    SELECT l.*, mb.sr_no, mb.name, m.year, m.month
+                    FROM loans l
+                    JOIN members mb ON mb.id = l.member_id
+                    JOIN months m ON m.id = l.month_id
+                    ORDER BY m.year DESC, m.month DESC, l.id DESC
+                    """
+                ).fetchall()
+            ]
+            ledger_rows = [
+                dict(row) for row in conn.execute(
+                    """
+                    SELECT e.member_id, e.original_loan_amount, e.opening_loan_balance,
+                           e.closing_loan_balance, m.year, m.month
+                    FROM ledger_entries e
+                    JOIN months m ON m.id = e.month_id
+                    ORDER BY m.year, m.month
+                    """
+                ).fetchall()
+            ]
+            latest_month = conn.execute(
+                "SELECT id FROM months ORDER BY year DESC, month DESC LIMIT 1"
+            ).fetchone()
+            current_disbursements = {}
+            if latest_month:
+                current_disbursements = {
+                    int(row["member_id"]): int(row["amount"])
+                    for row in conn.execute(
+                        """
+                        SELECT member_id, SUM(amount) AS amount
+                        FROM loans
+                        WHERE month_id = ? AND status IN ('APPROVED', 'DISBURSED')
+                        GROUP BY member_id
+                        """,
+                        (latest_month["id"],),
+                    ).fetchall()
+                }
+
+        return build_loan_history(members, loan_rows, ledger_rows, current_disbursements)
 
     def list_months(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
