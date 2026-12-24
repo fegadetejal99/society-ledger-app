@@ -22,6 +22,7 @@
         <label class="field full">Amount Received (auto-splits Share, Interest &amp; Principal)
           <input id="eReceived" type="number" min="0" step="1" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
           <small class="muted" id="receivedLimitHint" aria-live="polite"></small>
+          <small class="muted" id="paymentStatusHint"></small>
         </label>
         <label class="field">Share Amount
           <input id="eShare" type="number" oninput="updateEntryPreview()" />
@@ -49,20 +50,13 @@
           <label class="field">Advance / Credit (+)<input id="eCredit" type="number" /></label>
           <label class="field">Shortfall / Due (−)<input id="eDue" type="number" /></label>
           <label class="field full">Remark<input id="eRemark" placeholder="Optional note" /></label>
-          <label class="field full">Status
-            <select id="eStatus">
-              <option value="PENDING">PENDING</option>
-              <option value="PAID">PAID</option>
-            </select>
-          </label>
         </div>
       </details>
 
       <div class="modal-foot entry-foot">
         <button class="btn-link" onclick="openMemberHistoryFromModal()">History</button>
-        <div class="entry-foot-actions">
-          <button class="btn-ghost" onclick="saveEntryModal()" id="entrySaveBtn">Save</button>
-          <button class="btn-primary" onclick="saveEntryModal('PAID')" id="entryPayBtn">Save &amp; Mark Paid</button>
+        <div class="entry-foot-actions entry-save-actions">
+          <button class="btn-primary" onclick="saveEntryModal()" id="entrySaveBtn">Save Record</button>
         </div>
       </div>
     </div>

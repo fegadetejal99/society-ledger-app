@@ -39,8 +39,7 @@
             <td class="r" data-label="${esc(t("thTotal"))}" data-sort-value="${e.total_payable}"><strong>${fmt(e.total_payable)}</strong></td>
             <td class="r" data-label="${esc(t("thLoanBal"))}" data-sort-value="${e.closing_loan_balance}">${e.closing_loan_balance ? fmt(e.closing_loan_balance) : '<span class="muted">—</span>'}</td>
             <td class="c cell-status" data-no-label="1" data-sort-value="${e.paid_status} ${reminder.state}">
-              <span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}"
-                    onclick="${readOnly() ? "openLockModal()" : `togglePaid(${e.member_id}, '${e.paid_status}')`}">
+              <span class="tag status-indicator ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">
                 ${e.paid_status === "PAID" ? t("paid") : t("pending")}
               </span>
               ${reminderTag}
@@ -57,16 +56,6 @@
           </tr>`;
       }).join("");
       restoreTableSort(document.querySelector("#tabPanelMembers table[data-sort-key='member-ledger']"));
-    }
-
-    async function togglePaid(memberId, status) {
-      const next = status === "PAID" ? "PENDING" : "PAID";
-      await api(`/api/months/${currentMonthId}/entries/${memberId}`, {
-        method: "PUT",
-        body: JSON.stringify({ paid_status: next, auto_calc: true }),
-      });
-      toast(`Marked ${next.toLowerCase()}`);
-      await loadMonth(currentMonthId);
     }
 
     function openEntryModal(memberId) {
@@ -90,14 +79,12 @@
       document.getElementById("eCredit").value = e.closing_credit || 0;
       document.getElementById("eDue").value = e.closing_due || 0;
       document.getElementById("eTotalShare").value = e.total_share;
-      document.getElementById("eStatus").value = e.paid_status;
       document.getElementById("eRemark").value = e.remark || "";
 
       const dis = readOnly();
-      ["eReceived","eShare","eOrigLoan","eOpenBal","eRepaid","eInterest","ePayDate","eFine","eCredit","eDue","eTotalShare","eStatus","eRemark"]
+      ["eReceived","eShare","eOrigLoan","eOpenBal","eRepaid","eInterest","ePayDate","eFine","eCredit","eDue","eTotalShare","eRemark"]
         .forEach((id) => { document.getElementById(id).disabled = dis; });
       document.getElementById("entrySaveBtn").classList.toggle("hidden", dis);
-      document.getElementById("entryPayBtn").classList.toggle("hidden", dis);
       updateEntryPreview(false);
       openModal("entryModal");
     }
@@ -250,7 +237,7 @@
       document.getElementById("entryFormulaHint").textContent = parts.join(" + ");
     }
 
-    async function saveEntryModal(forceStatus) {
+    async function saveEntryModal() {
       const receivedRaw = document.getElementById("eReceived").value;
       const received = receivedRaw === "" ? null : Number(receivedRaw);
       const receivedLimit = maxReceivedAmount();
@@ -275,11 +262,10 @@
         closing_credit: Number(document.getElementById("eCredit").value || 0),
         closing_due: Number(document.getElementById("eDue").value || 0),
         total_share: Number(document.getElementById("eTotalShare").value || 0),
-        paid_status: forceStatus || document.getElementById("eStatus").value,
+        paid_amount: received === null ? 0 : received,
         remark: document.getElementById("eRemark").value,
         auto_calc: true,
       };
-      if (received !== null) payload.paid_amount = received;
       if (interestManuallyEdited) payload.interest = Number(document.getElementById("eInterest").value || 0);
       if (fineManuallyEdited) payload.fine = Number(document.getElementById("eFine").value || 0);
       try {
@@ -292,7 +278,7 @@
         return;
       }
       closeModal("entryModal");
-      toast(forceStatus === "PAID" ? "Saved & marked paid" : "Saved");
+      toast("Saved");
       await loadMonth(currentMonthId);
     }
 

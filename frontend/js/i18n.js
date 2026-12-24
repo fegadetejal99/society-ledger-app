@@ -29,6 +29,8 @@
       document.getElementById("societySnapshotTitle").textContent = t("societySnapshot");
       document.getElementById("addLoanBtn").textContent = t("addLoan");
       document.getElementById("loanHistoryCloseBtn").textContent = t("close");
+      document.getElementById("entrySaveBtn").textContent = t("saveRecord");
+      document.getElementById("paymentStatusHint").textContent = t("paymentStatusHint");
       document.getElementById("langTopBtn").textContent = t("langChip");
 
       const lockTop = document.getElementById("lockTopBtn");

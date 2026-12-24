@@ -98,6 +98,8 @@ def test_custom_whatsapp_template_expands_supported_fields():
 
 
 def test_receipts_audit_history_and_member_statement_routes(tmp_path):
+    import pytest
+
     db_path = tmp_path / "receipt-audit.db"
     server = create_server(db_path, host="127.0.0.1", port=0)
     port = server.server_address[1]
@@ -112,10 +114,23 @@ def test_receipts_audit_history_and_member_statement_routes(tmp_path):
         code, month_body = _req(f"{base}/api/months", "POST", {"year": 2025, "month": 12})
         assert code == 201
         month_id = json.loads(month_body)["id"]
+        for invalid_payment in (
+            {"share": 1000, "paid_status": "PAID"},
+            {"share": 1000, "paid_amount": 500, "paid_status": "PAID"},
+        ):
+            with pytest.raises(urllib.error.HTTPError) as error:
+                _req(
+                    f"{base}/api/months/{month_id}/entries/{member_id}",
+                    "PUT",
+                    invalid_payment,
+                )
+            assert error.value.code == 400
+            assert "full amount due" in json.loads(error.value.read())["error"]
+
         code, entry_body = _req(
             f"{base}/api/months/{month_id}/entries/{member_id}",
             "PUT",
-            {"share": 1000, "paid_amount": 1000, "paid_status": "PAID", "payment_date": "2025-12-20"},
+            {"share": 1000, "paid_amount": 1000, "payment_date": "2025-12-20"},
         )
         assert code == 200
         entry = json.loads(entry_body)
@@ -208,6 +223,27 @@ def test_payment_limit_covers_share_loan_and_monthly_interest(tmp_path):
             repaid_amount=10001,
             paid_status="PAID",
         )
+
+
+def test_payment_status_is_derived_from_recorded_amount(tmp_path):
+    db = SocietyDB(tmp_path / "payment-status.db")
+    member = db.add_member("Status Member")
+    month = db.create_month(year=2025, month=12)
+
+    unpaid = db.upsert_entry(month["id"], member["id"], share=1000)
+    assert unpaid["paid_status"] == "PENDING"
+    assert unpaid["paid_amount"] == 0
+
+    partial = db.upsert_entry(
+        month["id"], member["id"], share=1000, paid_amount=500
+    )
+    assert partial["paid_status"] == "PENDING"
+
+    paid = db.upsert_entry(
+        month["id"], member["id"], share=1000, paid_amount=1000
+    )
+    assert paid["paid_status"] == "PAID"
+    assert paid["receipt_no"]
 
 
 def test_rollover_can_start_a_selected_later_month(tmp_path):
@@ -610,6 +646,7 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
                 "opening_loan_balance": 50000,
                 "repaid_amount": 2000,
                 "fine": 20,
+                "paid_amount": 3520,
                 "total_share": 36000,
                 "paid_status": "PAID",
             },

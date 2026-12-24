@@ -29,6 +29,8 @@
     .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .entry-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .entry-foot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .entry-save-actions { justify-content: flex-end; grid-template-columns: minmax(0, 1fr); }
+    .entry-save-actions #entrySaveBtn { flex: 1 1 100%; }
     .inline-pin-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .inline-pin-row input { flex: 1 1 140px; min-width: 0; }
     input, select, textarea {
@@ -100,6 +102,7 @@
     }
     .tag-paid { background: var(--green-soft); color: var(--green); }
     .tag-pending { background: var(--amber-soft); color: var(--amber); }
+    .status-indicator { cursor: default; }
     .tag-approved { background: #dbeafe; color: #1d4ed8; }
     .note-badge {
       display: inline-block;
@@ -113,6 +116,23 @@
     }
     .credit-txt { color: var(--green); font-weight: 600; }
     .due-txt { color: var(--amber); font-weight: 600; }
+    .audit-change-list {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      min-width: 220px;
+    }
+    .audit-change-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .audit-change-list li:last-child { border-bottom: none; }
+    .audit-change-list strong { color: var(--text); }
+    .audit-change-list li span { text-align: right; overflow-wrap: anywhere; }
+    .audit-change-note { min-width: 220px; margin: 8px 0 0; }
 
     /* Bottom 2-Column Clean Summary */
     .tab-bar {
