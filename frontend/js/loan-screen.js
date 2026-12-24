@@ -34,9 +34,7 @@ window.LoanScreen = (() => {
       ? context.t("pendingApproval")
       : status === "LEGACY" ? context.t("previousLoan") : context.t("disbursed");
 
-    meta.textContent = context.lang === "en"
-      ? `${summary.pending_requests} pending approval${summary.pending_requests === 1 ? "" : "s"}`
-      : `${summary.pending_requests} ${context.t("pendingApproval")}`;
+    meta.textContent = `${summary.pending_requests} ${context.t("pendingApproval")}`;
 
     body.innerHTML = `
       ${loadError}
@@ -162,9 +160,7 @@ window.LoanScreen = (() => {
     const disbursedCount = disbursedLoans.length;
     const disbursedAmount = disbursedLoans.reduce((total, loan) => total + Number(loan.amount || 0), 0);
 
-    document.getElementById("loansSubMeta").textContent = context.lang === "en"
-      ? `${disbursedCount} disbursed (${context.fmt(disbursedAmount)}) · ${requestedCount} pending`
-      : `${disbursedCount} वितरित (${context.fmt(disbursedAmount)}) · ${requestedCount} बाकी`;
+    document.getElementById("loansSubMeta").textContent = `${disbursedCount} ${context.t("disbursed")} (${context.fmt(disbursedAmount)}) · ${requestedCount} ${context.t("pending")}`;
 
     if (!filtered.length) {
       loansBody.innerHTML = `<div class="muted" style="padding:28px 18px;text-align:center;">${context.t("noLoans")}</div>`;

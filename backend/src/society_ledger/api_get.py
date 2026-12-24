@@ -14,6 +14,7 @@ from society_ledger.exports import (
 )
 from society_ledger.reports import build_member_statement_html
 from society_ledger.whatsapp import MONTH_NAMES_EN, build_whatsapp_messages
+from society_ledger.whatsapp_locales import default_whatsapp_locales
 
 
 class GetRoutes:
@@ -24,6 +25,10 @@ class GetRoutes:
 
         if path == "/api/societies":
             self._send_json(200, self._registry.list_societies())
+            return
+
+        if path == "/api/locales/whatsapp":
+            self._send_json(200, default_whatsapp_locales.list_languages())
             return
 
         try:
@@ -65,13 +70,13 @@ class GetRoutes:
             query = parse_qs(parsed.query)
             auto_print = query.get("print", ["0"])[0] == "1"
             if parts[1] == "all":
-                self._send_text(200, build_all_reports_html(db, auto_print=auto_print), "text/html; charset=utf-8")
+                self._send_text(200, build_all_reports_html(db, auto_print=auto_print, society_id=sid), "text/html; charset=utf-8")
                 return
             sheet = db.get_month_sheet(int(parts[1]))
             if not sheet:
                 self._send_text(404, "<h1>Report not found</h1>", "text/html; charset=utf-8")
                 return
-            self._send_text(200, build_report_html(sheet, auto_print=auto_print), "text/html; charset=utf-8")
+            self._send_text(200, build_report_html(sheet, auto_print=auto_print, society_id=sid), "text/html; charset=utf-8")
             return
 
         if len(parts) == 3 and parts[:2] == ["report", "member"]:

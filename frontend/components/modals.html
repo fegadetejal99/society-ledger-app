@@ -249,10 +249,7 @@
           <input id="memberWhatsappPhone" type="tel" autocomplete="tel" placeholder="Mobile number with country code" />
         </label>
         <label class="field full">Message language
-          <select id="memberWhatsappLanguage" onchange="updateMemberWhatsappPreview()">
-            <option value="mr">मराठी</option>
-            <option value="en">English</option>
-          </select>
+          <select id="memberWhatsappLanguage" onchange="updateMemberWhatsappPreview()"></select>
         </label>
         <label class="field full" id="memberWhatsappMessageLabel">Message
           <textarea id="memberWhatsappMessage" rows="9" style="width:100%;"></textarea>
@@ -310,7 +307,7 @@
     <div class="modal wide">
       <div class="modal-head">
         <h3>Backups &amp; Restore</h3>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <button class="btn-primary btn-sm" onclick="createBackup()">+ Snapshot</button>
           <button class="btn-ghost btn-sm" onclick="window.location=`${API_BASE}/api/backup?${societyQuery()}`">Download DB</button>
           <button class="btn-ghost btn-sm" onclick="closeModal('backupsModal')">Close</button>
@@ -508,6 +505,21 @@
       <div class="modal-foot">
         <button class="btn-ghost" onclick="closeModal('newMonthModal')">Cancel</button>
         <button class="btn-primary" onclick="createNewMonth()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable In-App Confirmation Popup (replaces native browser confirm()) -->
+  <div class="backdrop" id="appConfirmModal" onclick="if(event.target===this) closeModal('appConfirmModal')">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-head">
+        <h3 id="appConfirmTitle">Confirm</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('appConfirmModal')">Close</button>
+      </div>
+      <p id="appConfirmMessage" class="muted" style="margin:0;font-size:14px;color:var(--text);line-height:1.5;"></p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('appConfirmModal')" id="appConfirmCancelBtn">Cancel</button>
+        <button class="btn-danger" id="appConfirmOkBtn">Confirm</button>
       </div>
     </div>
   </div>

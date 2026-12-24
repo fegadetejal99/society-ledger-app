@@ -1,5 +1,6 @@
     function openExportModal() {
-      const opts = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year} (${m.status})</option>`);
+      const monthNames = getMonthNames();
+      const opts = months.map((m) => `<option value="${m.id}">${monthNames[m.month]} ${m.year} (${m.status})</option>`);
       opts.push(`<option value="all">All Months (Complete Archive)</option>`);
       const sel = document.getElementById("exportTarget");
       sel.innerHTML = opts.join("");

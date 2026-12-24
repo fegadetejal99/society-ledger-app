@@ -2,7 +2,7 @@
       const list = await api("/api/backups");
       document.getElementById("backupsList").innerHTML = list.length
         ? `<div class="table-scroll"><table data-sortable data-sort-key="backups"><thead><tr><th data-sort-type="text" tabindex="0">Snapshot</th><th data-sort-type="text" tabindex="0">Reason</th><th class="r" data-sort-type="number" tabindex="0">Size</th><th class="r">Actions</th></tr></thead><tbody>` +
-          list.map((b) => `<tr><td data-sort-value="${esc(b.filename)}"><code style="font-size:12px;word-break:break-all;">${esc(b.filename)}</code></td><td data-sort-value="${esc(b.reason)}"><span class="note-badge">${esc(b.reason)}</span></td><td class="r" data-sort-value="${b.size_bytes}" style="white-space:nowrap;">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">↓</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">✕</button></td></tr>`).join("") +
+          list.map((b) => `<tr><td data-sort-value="${esc(b.filename)}"><code style="font-size:12px;word-break:break-all;">${esc(b.filename)}</code></td><td data-sort-value="${esc(b.reason)}"><span class="note-badge">${esc(b.reason)}</span></td><td class="r" data-sort-value="${b.size_bytes}" style="white-space:nowrap;">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">Download</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">${t("del")}</button></td></tr>`).join("") +
           `</tbody></table></div>`
         : `<div class="muted">No backups yet.</div>`;
       restoreTableSort(document.querySelector("#backupsList table[data-sort-key='backups']"));
@@ -115,18 +115,41 @@
       await openBackupsModal();
     }
 
-    async function restoreBackup(name) {
-      if (!confirm(`Restore "${name}"? Current data will be backed up first.`)) return;
-      await api(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST", body: "{}" });
-      closeModal("backupsModal");
-      toast("Backup restored");
-      await init();
+    function restoreBackup(name) {
+      openConfirmModal({
+        title: "Restore Backup",
+        message: `Restore "${name}"? Current data will be backed up first.`,
+        confirmText: "Restore",
+        danger: false,
+        onConfirm: async () => {
+          try {
+            await api(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST", body: "{}" });
+            closeModal("backupsModal");
+            toast("Backup restored");
+            await init();
+          } catch (error) {
+            toast(error.message);
+          }
+        },
+      });
     }
 
-    async function deleteBackup(name) {
-      if (!confirm(`Delete "${name}"?`)) return;
-      await api(`/api/backups/${encodeURIComponent(name)}`, { method: "DELETE" });
-      await openBackupsModal();
+    function deleteBackup(name) {
+      openConfirmModal({
+        title: "Delete Backup",
+        message: `Permanently delete "${name}"?`,
+        confirmText: t("del"),
+        danger: true,
+        onConfirm: async () => {
+          try {
+            await api(`/api/backups/${encodeURIComponent(name)}`, { method: "DELETE" });
+            toast("Backup deleted");
+            await openBackupsModal();
+          } catch (error) {
+            toast(error.message);
+          }
+        },
+      });
     }
 
     async function openSettings() {
@@ -150,6 +173,8 @@
       document.getElementById("sWhatsappTemplateEn").value = s.whatsapp_template_en || "";
       document.getElementById("sWhatsappTemplateMr").value = s.whatsapp_template_mr || "";
       document.getElementById("sReminderDays").value = s.reminder_days_before_due || "5";
+      const delSection = document.getElementById("deleteSocietySection");
+      if (delSection) delSection.classList.toggle("hidden", readOnly());
       cancelDeleteSociety();
       openModal("settingsModal");
     }
@@ -209,7 +234,8 @@
       });
       closeModal("newMonthModal");
       months = await api("/api/months");
-      document.getElementById("monthSelect").innerHTML = months.map((x) => `<option value="${x.id}">${MONTHS_EN[x.month]} ${x.year}</option>`).join("");
+      const names = getMonthNames();
+      document.getElementById("monthSelect").innerHTML = months.map((x) => `<option value="${x.id}">${names[x.month]} ${x.year}</option>`).join("");
       await loadMonth(m.id);
       toast("Month created");
     }
@@ -239,7 +265,7 @@
         closeModal("lockModal");
         toast("Unlocked");
         renderAll();
-      } catch (e) { alert(e.message); }
+      } catch (e) { toast(e.message); }
     }
     async function lockNow() {
       await api("/api/auth/lock", { method: "POST", body: "{}" });
@@ -252,7 +278,7 @@
     }
     async function setPin() {
       const pin = document.getElementById("newPin").value.trim();
-      if (!pin) return alert("Enter a PIN");
+      if (!pin) return toast("Enter a PIN");
       const res = await api("/api/auth/pin", { method: "POST", body: JSON.stringify({ pin }) });
       treasurerToken = res.token || "";
       sessionStorage.setItem(`treasurer_token_${activeSocietyId}`, treasurerToken);
@@ -274,7 +300,7 @@
     }
     async function confirmRemovePin() {
       const currentPin = document.getElementById("currentPin").value.trim();
-      if (!currentPin) return alert("Enter the current PIN");
+      if (!currentPin) return toast("Enter the current PIN");
       try {
         await api("/api/auth/pin", {
           method: "POST",
@@ -287,6 +313,6 @@
         toast("PIN removed");
         renderAll();
       } catch (error) {
-        alert(error.message);
+        toast(error.message);
       }
     }

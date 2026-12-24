@@ -937,7 +937,7 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
 
         assert _req(f"{base}/api/societies/{soc2_id}", "DELETE")[0] == 200
         try:
-            _req(f"{base}/api/societies/default", "DELETE")
+            _req(f"{base}/api/societies/default", "DELETE", headers={"X-Treasurer-Token": tok2})
             assert False, "Expected HTTP 400 when deleting default society"
         except urllib.error.HTTPError as err:
             assert err.code == 400
@@ -1080,3 +1080,116 @@ def test_member_update_audit_and_settlement_exit(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_regression_report_links_statement_pin_delete_and_fine_payment(tmp_path):
+    db_file = tmp_path / "regression.db"
+    server = create_server(db_file, host="127.0.0.1", port=0, enable_auto_backup=False, auto_create_default=False)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        soc = json.loads(_req(f"{base}/api/societies", "POST", {"name": "Alpha Group", "start_year": 2026, "start_month": 11})[1])
+        sid = soc["id"]
+        h = {"X-Society-Id": sid}
+        months = json.loads(_req(f"{base}/api/months", headers=h)[1])
+        mid = months[0]["id"]
+        mb = json.loads(_req(f"{base}/api/members", "POST", {"name": "Reg Member", "phone": "9876543210"}, headers=h)[1])
+
+        # Fine + share payment within exact ceiling succeeds; exceeding total payable fails
+        code, entry_body = _req(
+            f"{base}/api/months/{mid}/entries/{mb['id']}",
+            "PUT",
+            {"share": 1000, "fine": 20, "paid_amount": 1020},
+            headers=h,
+        )
+        assert code == 200
+        entry = json.loads(entry_body)
+        assert entry["paid_status"] == "PAID"
+        assert entry["paid_amount"] == 1020
+
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _req(
+                f"{base}/api/months/{mid}/entries/{mb['id']}",
+                "PUT",
+                {"share": 1000, "fine": 20, "paid_amount": 1021},
+                headers=h,
+            )
+        assert exc.value.code == 400
+
+        # Report preview & archive CSV links carry ?society=<sid>
+        _, rep_html = _req(f"{base}/report/{mid}?society={sid}")
+        assert f"/api/months/{mid}/export?society={sid}" in rep_html
+        _, all_html = _req(f"{base}/report/all?society={sid}")
+        assert f"/api/export/all.csv?society={sid}" in all_html
+
+        # Member statement uses redesigned layout
+        _, stmt_html = _req(f"{base}/report/member/{mb['id']}?society={sid}")
+        assert "kpi-strip" in stmt_html and "table-scroll" in stmt_html and "toolbar" in stmt_html
+
+        # PIN-protected society cannot be deleted without Treasurer token
+        pin_tok = json.loads(_req(f"{base}/api/auth/pin", "POST", {"pin": "2468"}, headers=h)[1])["token"]
+        with pytest.raises(urllib.error.HTTPError) as del_exc:
+            _req(f"{base}/api/societies/{sid}", "DELETE")
+        assert del_exc.value.code == 403
+
+        # Deleting with valid token succeeds cleanly
+        code, del_body = _req(f"{base}/api/societies/{sid}", "DELETE", headers={"X-Treasurer-Token": pin_tok})
+        assert code == 200 and json.loads(del_body)["deleted"] is True
+        assert json.loads(_req(f"{base}/api/societies")[1]) == []
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_whatsapp_translation_registry_discovers_new_json_without_code_changes(tmp_path):
+    from society_ledger.whatsapp_locales import TranslationPackRegistry
+    from society_ledger.whatsapp import _build_member_whatsapp_text
+
+    # Seed base English pack + a brand-new partial Gujarati pack
+    (tmp_path / "en.json").write_text(
+        json.dumps({
+            "code": "en",
+            "label": "English",
+            "months": ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+            "greeting": "Hello {member},",
+            "paid_heading": "{month} {year} paid",
+            "summary_heading": "{month} {year} summary",
+            "amount_received": "Received",
+            "thanks": "Thanks!",
+            "share": "Share",
+            "repaid": "Repaid",
+            "interest": "Interest",
+            "fine": "Fine",
+            "prior_credit": "Credit",
+            "prior_due": "Due",
+            "remaining_loan": "Loan left",
+            "loan_prompt_next": "Pay loan next time.",
+            "loan_prompt_now": "Pay loan now.",
+            "due_date": "Due: {day} {month} {year}",
+            "default_footer": "Please pay on time.",
+            "status_paid": "Paid",
+            "status_unpaid": "Pending",
+        }),
+        encoding="utf-8",
+    )
+    (tmp_path / "gu.json").write_text(
+        json.dumps({"code": "gu", "label": "ગુજરાતી", "greeting": "નમસ્તે {member},"}),
+        encoding="utf-8",
+    )
+
+    registry = TranslationPackRegistry(locales_dir=tmp_path)
+    assert registry.supported_codes() == ("en", "gu")
+    assert [x["label"] for x in registry.list_languages()] == ["English", "ગુજરાતી"]
+
+    msg = _build_member_whatsapp_text(
+        {"name": "Kiran", "paid_status": "PENDING", "share": 1000},
+        {"month": 1, "year": 2027},
+        {"society_name": "Demo", "currency": "₹", "due_day": "20"},
+        lang="gu",
+        registry=registry,
+    )
+    # New greeting loaded from gu.json, missing keys safely fall back to en.json
+    assert "નમસ્તે Kiran," in msg
+    assert "Share: *₹1,000*" in msg
