@@ -74,11 +74,21 @@ def _build_member_whatsapp_text(
     m_en = MONTH_NAMES_EN[month["month"]]
     member_name = entry.get("name", "")
     is_paid = entry.get("paid_status") == "PAID"
+    loan_balance = int(entry.get("closing_loan_balance") or 0)
+    loan_repayment = int(entry.get("repaid_amount") or 0)
 
     if lang == "mr":
         lines = [f"*{name_local}*", f"नमस्कार {member_name},"]
         if is_paid:
-            lines.append(f"{m_mr} {month['year']} चा तुमचा *{cur}{entry.get('paid_amount') or entry.get('total_payable', 0):,}* चा हप्ता जमा झाला आहे. धन्यवाद!")
+            paid_amount = int(entry.get("paid_amount") or 0)
+            if paid_amount:
+                lines.append(f"{m_mr} {month['year']} चा तुमचा *{cur}{paid_amount:,}* चा हप्ता जमा झाला आहे. धन्यवाद!")
+            else:
+                lines.append(f"{m_mr} {month['year']} चा तुमचा हप्ता जमा झाला आहे. धन्यवाद!")
+            if loan_balance:
+                lines.append(f"उर्वरित कर्ज: {cur}{loan_balance:,}")
+                if not loan_repayment:
+                    lines.append("कृपया पुढील हप्त्यासोबत ठरलेली कर्ज परतफेड देखील जमा करा.")
         else:
             lines.append(f"{m_mr} {month['year']} साठी तुमचा बाकी हप्ता तपशील:")
             if entry.get("share"):
@@ -93,9 +103,10 @@ def _build_member_whatsapp_text(
                 lines.append(f"• मागील जमा (-): {cur}{entry['opening_credit']:,}")
             if entry.get("opening_due"):
                 lines.append(f"• मागील बाकी (+): {cur}{entry['opening_due']:,}")
-            lines.append(f"• *एकूण देय: {cur}{entry.get('total_payable', 0):,}*")
-            if entry.get("closing_loan_balance"):
-                lines.append(f"• उर्वरित कर्ज: {cur}{entry['closing_loan_balance']:,}")
+            if loan_balance:
+                lines.append(f"• उर्वरित कर्ज: {cur}{loan_balance:,}")
+            if loan_balance and not loan_repayment:
+                lines.append("कृपया या महिन्याच्या हप्त्यासोबत ठरलेली कर्ज परतफेड देखील जमा करा.")
             lines.append(f"\nकृपया *{due_day} {m_mr}* पर्यंत जमा करून पावती पाठवा.")
             if footer:
                 lines.append(footer)
@@ -103,7 +114,15 @@ def _build_member_whatsapp_text(
 
     lines = [f"*{name_en}*", f"Hello {member_name},"]
     if is_paid:
-        lines.append(f"We have received your {m_en} {month['year']} payment of *{cur}{entry.get('paid_amount') or entry.get('total_payable', 0):,}*. Thank you!")
+        paid_amount = int(entry.get("paid_amount") or 0)
+        if paid_amount:
+            lines.append(f"We have received your {m_en} {month['year']} payment of *{cur}{paid_amount:,}*. Thank you!")
+        else:
+            lines.append(f"We have received your {m_en} {month['year']} payment. Thank you!")
+        if loan_balance:
+            lines.append(f"Remaining Loan: {cur}{loan_balance:,}")
+            if not loan_repayment:
+                lines.append("Please include your agreed loan repayment with your next payment.")
     else:
         lines.append(f"Here is your {m_en} {month['year']} payment summary:")
         if entry.get("share"):
@@ -118,9 +137,10 @@ def _build_member_whatsapp_text(
             lines.append(f"• Prior Credit (-): {cur}{entry['opening_credit']:,}")
         if entry.get("opening_due"):
             lines.append(f"• Prior Due (+): {cur}{entry['opening_due']:,}")
-        lines.append(f"• *Total Payable: {cur}{entry.get('total_payable', 0):,}*")
-        if entry.get("closing_loan_balance"):
-            lines.append(f"• Remaining Loan: {cur}{entry['closing_loan_balance']:,}")
+        if loan_balance:
+            lines.append(f"• Remaining Loan: {cur}{loan_balance:,}")
+        if loan_balance and not loan_repayment:
+            lines.append("Please include your agreed loan repayment with this month's payment.")
         lines.append(f"\nDue date: *{due_day} {m_en} {month['year']}*")
         if footer:
             lines.append(footer)
@@ -146,11 +166,11 @@ def build_whatsapp_messages(sheet: dict[str, Any]) -> dict[str, Any]:
 
     unpaid = [e for e in sheet["entries"] if e["paid_status"] != "PAID"]
     unpaid_lines_local = [
-        f"{e['sr_no']}. {e['name']} - {cur}{e['total_payable']:,}"
+        f"{e['sr_no']}. {e['name']}"
         for e in unpaid
     ]
     unpaid_lines_en = [
-        f"{e['sr_no']}. {e['name']} - {cur}{e['total_payable']:,}"
+        f"{e['sr_no']}. {e['name']}"
         for e in unpaid
     ]
     reminder_local = (
@@ -209,12 +229,23 @@ def build_whatsapp_messages(sheet: dict[str, Any]) -> dict[str, Any]:
         f"• *अखेरची शिल्लक: {cur}{summary['closing_cash']:,}*"
     )
 
+    disbursed_loan_amounts: dict[int, int] = {}
+    for loan in sheet["loans"]:
+        if loan.get("status") in ("APPROVED", "DISBURSED"):
+            member_id = int(loan["member_id"])
+            disbursed_loan_amounts[member_id] = disbursed_loan_amounts.get(member_id, 0) + int(loan["amount"])
+
     members_out = []
     for e in sheet["entries"]:
         phone = str(e.get("phone") or "").strip()
         norm_phone = normalize_whatsapp_phone(phone, country_code)
-        msg_mr = _build_member_whatsapp_text(e, month, settings, lang="mr")
-        msg_en = _build_member_whatsapp_text(e, month, settings, lang="en")
+        message_entry = {
+            **e,
+            "closing_loan_balance": int(e.get("closing_loan_balance") or 0)
+            + disbursed_loan_amounts.get(int(e["member_id"]), 0),
+        }
+        msg_mr = _build_member_whatsapp_text(message_entry, month, settings, lang="mr")
+        msg_en = _build_member_whatsapp_text(message_entry, month, settings, lang="en")
         members_out.append({
             "member_id": e["member_id"],
             "sr_no": e["sr_no"],
@@ -733,6 +764,7 @@ def make_handler(registry: SocietyRegistry, cors_origin: str = "*"):
                             "/api/settings",
                             "/api/auth/status",
                             "/api/members",
+                            "/api/loans/history",
                             "/api/months",
                             "/api/backups",
                             "/api/export/all.csv",
@@ -780,6 +812,10 @@ def make_handler(registry: SocietyRegistry, cors_origin: str = "*"):
 
             if path == "/api/members":
                 self._send_json(200, db.list_members())
+                return
+
+            if path == "/api/loans/history":
+                self._send_json(200, db.get_loan_history())
                 return
 
             if len(parts) == 4 and parts[:2] == ["api", "members"] and parts[3] == "history":
@@ -933,6 +969,11 @@ def make_handler(registry: SocietyRegistry, cors_origin: str = "*"):
                     if not self._require_treasurer(sid, db):
                         return
                     new_pin = str(body.get("pin", "")).strip()
+                    if not new_pin and db.has_pin():
+                        current_pin = str(body.get("current_pin", "")).strip()
+                        if not current_pin or not db.verify_pin(current_pin):
+                            self._send_json(401, {"error": "Invalid current Treasurer PIN"})
+                            return
                     db.set_pin(new_pin)
                     with sessions_lock:
                         sessions.clear()

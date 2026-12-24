@@ -1,0 +1,38 @@
+<div class="card" style="margin-bottom:0;">
+  <div class="card-head">
+    <div>
+      <h2 id="loanSummaryTitle">Borrowers &amp; Loan History</h2>
+      <div class="muted" id="loanHistoryMeta"></div>
+    </div>
+  </div>
+  <div class="pad" id="loanSummaryBody"></div>
+</div>
+<div class="card" style="margin-bottom:0;">
+  <div class="card-head">
+    <div>
+      <h2 id="loansCardTitle">Loans This Month</h2>
+      <div class="muted" id="loansSubMeta"></div>
+    </div>
+    <div class="filters">
+      <div class="loan-subtabs">
+        <button class="subtab active" data-loan-filter="ALL" onclick="setLoanFilter('ALL')">All</button>
+        <button class="subtab" data-loan-filter="REQUESTED" onclick="setLoanFilter('REQUESTED')">Pending</button>
+        <button class="subtab" data-loan-filter="DISBURSED" onclick="setLoanFilter('DISBURSED')">Disbursed</button>
+      </div>
+      <button class="btn-primary btn-sm" onclick="openAddLoanModal()" id="addLoanBtn">+ Add Loan</button>
+    </div>
+  </div>
+  <div class="table-scroll" id="loansBody"></div>
+</div>
+<div class="backdrop" id="loanHistoryModal" onclick="if(event.target===this) closeModal('loanHistoryModal')">
+  <div class="modal loan-history-modal" style="max-width:760px;">
+    <div class="modal-head">
+      <div>
+        <h3 id="loanHistoryModalTitle"></h3>
+        <div class="muted" id="loanHistoryModalMeta"></div>
+      </div>
+      <button class="btn-ghost btn-sm" id="loanHistoryCloseBtn" onclick="closeModal('loanHistoryModal')">Close</button>
+    </div>
+    <div class="pad" id="loanHistoryModalBody"></div>
+  </div>
+</div>

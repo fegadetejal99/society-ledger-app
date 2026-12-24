@@ -295,11 +295,26 @@
       position: sticky;
       top: 76px;
     }
-    .loans-workspace {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 320px;
-      gap: 18px;
-      align-items: start;
+    .member-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .member-remind-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      min-height: 32px;
+      color: #15803d;
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      border-radius: 50%;
+      padding: 0;
+    }
+    .member-remind-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
     }
     .cash-grid {
       display: grid;
@@ -339,7 +354,6 @@
     }
     .snapshot-tile .label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
     .snapshot-tile .val { font-size: 18px; font-weight: 700; color: var(--text); }
-
     /* Extra breakdown columns visible on wide screens */
     .col-wide { display: table-cell; }
     @media (max-width: 1440px) {
@@ -712,6 +726,13 @@
         justify-content: flex-end;
         padding-top: 4px;
       }
+      .responsive-cards.members-cards .cell-actions {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        justify-content: flex-end;
+        padding-top: 4px;
+      }
+      .member-row-actions .member-remind-btn { width: 36px; height: 36px; min-height: 36px; }
       .responsive-cards .cell-actions .btn-sm { min-height: 36px; }
       .responsive-cards .tag { padding: 5px 12px; }
       .summary-row { gap: 10px; font-size: 13.5px; }
@@ -750,6 +771,7 @@
 
     .sr-inline { display: none; }
   </style>
+  <link rel="stylesheet" href="css/loans.css" />
 </head>
 <body>
   <header class="topbar">
@@ -821,7 +843,7 @@
           </div>
         </div>
         <div class="table-scroll">
-          <table class="responsive-cards">
+          <table class="responsive-cards members-cards">
             <thead>
               <tr>
                 <th style="width:46px;">#</th>
@@ -832,7 +854,7 @@
                 <th class="r" id="thDue">Monthly Total</th>
                 <th class="r" id="thLoan">Loan Balance</th>
                 <th class="c" id="thStatus">Status</th>
-                <th class="r" style="width:120px;"></th>
+                <th class="r" style="width:150px;"></th>
               </tr>
             </thead>
             <tbody id="memberRows"></tbody>
@@ -863,32 +885,8 @@
       </aside>
     </section>
 
-    <!-- TAB 2: Full-Width Loans Section + Summary Sidebar -->
-    <section class="loans-workspace hidden" id="tabPanelLoans">
-      <div class="card" style="margin-bottom:0;">
-        <div class="card-head">
-          <div>
-            <h2 id="loansCardTitle">Loans This Month</h2>
-            <div class="muted" id="loansSubMeta"></div>
-          </div>
-          <div class="filters">
-            <div class="loan-subtabs">
-              <button class="subtab active" data-loan-filter="ALL" onclick="setLoanFilter('ALL')">All</button>
-              <button class="subtab" data-loan-filter="REQUESTED" onclick="setLoanFilter('REQUESTED')">Pending</button>
-              <button class="subtab" data-loan-filter="APPROVED" onclick="setLoanFilter('APPROVED')">Approved</button>
-            </div>
-            <button class="btn-primary btn-sm" onclick="openAddLoanModal()" id="addLoanBtn">+ Add Loan</button>
-          </div>
-        </div>
-        <div class="table-scroll" id="loansBody"></div>
-      </div>
-      <div class="card" style="margin-bottom:0;">
-        <div class="card-head">
-          <h2 id="loanSummaryTitle">Loan Snapshot</h2>
-        </div>
-        <div class="pad" id="loanSummaryBody"></div>
-      </div>
-    </section>
+    <!-- TAB 2: Full-Width Loan Portfolio -->
+    <section class="loans-workspace hidden" id="tabPanelLoans"></section>
 
     <!-- TAB 3: Full-Width 3-Column Cash & Society Dashboard -->
     <section class="cash-grid hidden" id="tabPanelCash">
@@ -1037,7 +1035,7 @@
         <label class="field full">Purpose<input id="loanPurpose" placeholder="Optional note" /></label>
         <label class="field full">Status
           <select id="loanStatus">
-            <option value="APPROVED">Approved (Disbursed)</option>
+            <option value="DISBURSED">Disbursed</option>
             <option value="REQUESTED">Pending</option>
           </select>
         </label>
@@ -1075,6 +1073,34 @@
     </div>
   </div>
 
+  <div class="backdrop" id="memberWhatsappModal" onclick="if(event.target===this) closeModal('memberWhatsappModal')">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-head">
+        <h3 id="memberWhatsappTitle">Send WhatsApp Message</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('memberWhatsappModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field full" id="memberWhatsappPhoneLabel">Mobile number
+          <input id="memberWhatsappPhone" type="tel" autocomplete="tel" placeholder="Mobile number with country code" />
+        </label>
+        <label class="field full">Message language
+          <select id="memberWhatsappLanguage" onchange="updateMemberWhatsappPreview()">
+            <option value="mr">मराठी</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="field full" id="memberWhatsappMessageLabel">Message
+          <textarea id="memberWhatsappMessage" rows="9" style="width:100%;"></textarea>
+        </label>
+      </div>
+      <p class="muted" id="memberWhatsappNote" style="margin-bottom:0;">WhatsApp opens with this message filled in. Tap Send in WhatsApp to deliver it.</p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('memberWhatsappModal')">Cancel</button>
+        <button class="btn-primary" onclick="sendMemberWhatsapp()" id="memberWhatsappSendBtn">Open WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Members Directory Modal -->
   <div class="backdrop" id="membersModal" onclick="if(event.target===this) closeModal('membersModal')">
     <div class="modal wide">
@@ -1085,7 +1111,7 @@
       <div id="addMemberForm" class="add-member-form">
         <input id="newMemberSr" class="add-member-sr" type="number" placeholder="Sr (auto)" />
         <input id="newMemberName" class="add-member-name" placeholder="Full name" />
-        <input id="newMemberPhone" class="add-member-phone" placeholder="Phone (optional)" />
+        <input id="newMemberPhone" class="add-member-phone" type="tel" autocomplete="tel" required placeholder="Mobile number *" />
         <button class="btn-primary" onclick="addMember()">+ Add</button>
       </div>
       <div id="memberLimitBanner" class="banner hidden" style="margin-bottom:12px;"></div>
@@ -1231,6 +1257,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="config.js"></script>
+  <script src="js/loan-screen.js"></script>
   <script>
     const API_BASE = ((window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) || "http://127.0.0.1:8080").replace(/\/+$/, "");
     const MONTHS_EN = ["","January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -1241,6 +1268,13 @@
         export: "Export",
         menu: "Menu ▾",
         menuWhatsapp: "WhatsApp Messages",
+        sendWhatsapp: "Send WhatsApp message",
+        whatsappTitle: "Send WhatsApp Message",
+        mobileNumber: "Mobile number",
+        whatsappMessage: "Message",
+        whatsappNote: "WhatsApp opens with this message filled in. Tap Send in WhatsApp to deliver it.",
+        openWhatsapp: "Open WhatsApp",
+        enterMobile: "Enter a valid mobile number (7–15 digits).",
         menuMembers: "Members Directory",
         menuNewSociety: "+ New Society",
         menuNewMonth: "+ New Month",
@@ -1260,12 +1294,18 @@
         paid: "Paid",
         pending: "Pending",
         approved: "Approved",
+        disbursed: "Disbursed",
+        disburse: "Disburse",
+        close: "Close",
         closeMonth: "Close Month →",
         thMember: "Member",
         thTotal: "Monthly Total",
         thLoanBal: "Loan Balance",
         thStatus: "Status",
         thAmount: "Amount",
+        monthLabel: "Month",
+        thPurpose: "Purpose",
+        loading: "Loading...",
         thTerm: "Term",
         thActions: "Actions",
         recordShare: "Record Share",
@@ -1313,6 +1353,23 @@
         langChip: "मराठी",
         viewAll: "View all →",
         loanSnapshot: "Loan Snapshot",
+        loanHistoryTitle: "Borrowers & Loan History",
+        totalBorrowers: "Members Who Borrowed",
+        totalLoansTaken: "Loans Taken",
+        activeBorrowersLabel: "Active Borrowers",
+        currentOutstanding: "Current Outstanding",
+        totalBorrowed: "Total Borrowed",
+        currentStatus: "Current Status",
+        loanStatus: "Loan Status",
+        loanHistory: "Loan History",
+        viewLoanHistory: "View history",
+        pendingApproval: "Pending approval",
+        closedLoan: "Closed",
+        activeLoan: "Active",
+        previousLoan: "Earlier ledger loan",
+        noBorrowers: "No members have taken a loan yet.",
+        noLoanHistory: "No previous loan records.",
+        loanHistoryLoadError: "Unable to load loan history",
         societySnapshot: "Society Snapshot",
         thShare: "Share",
         thRepaid: "Repaid",
@@ -1320,7 +1377,7 @@
         collectionRate: "Collection Rate",
         avgLoan: "Avg Active Loan",
         pendingReqs: "Pending Requests",
-        approvedLoans: "Approved Disbursed",
+        approvedLoans: "Disbursed",
         pinChipOpen: "Unlocked",
         pinChipReadOnly: "Read-only",
         pinChipOff: "PIN",
@@ -1330,6 +1387,13 @@
         export: "निर्यात (Export)",
         menu: "मेनू ▾",
         menuWhatsapp: "व्हॉट्सॲप संदेश",
+        sendWhatsapp: "व्हॉट्सॲप संदेश पाठवा",
+        whatsappTitle: "व्हॉट्सॲप संदेश पाठवा",
+        mobileNumber: "मोबाईल क्रमांक",
+        whatsappMessage: "संदेश",
+        whatsappNote: "हा संदेश भरलेला व्हॉट्सॲप उघडेल. पाठवण्यासाठी व्हॉट्सॲपमध्ये Send दाबा.",
+        openWhatsapp: "व्हॉट्सॲप उघडा",
+        enterMobile: "वैध मोबाईल क्रमांक टाका (७–१५ अंक).",
         menuMembers: "सभासद यादी",
         menuNewSociety: "+ नवीन सोसायटी",
         menuNewMonth: "+ नवीन महिना",
@@ -1349,12 +1413,18 @@
         paid: "जमा",
         pending: "बाकी",
         approved: "मंजूर",
+        disbursed: "वितरित",
+        disburse: "वितरित करा",
+        close: "बंद करा",
         closeMonth: "महिना बंद करा →",
         thMember: "सभासद",
         thTotal: "मासिक एकूण",
         thLoanBal: "बाकी कर्ज",
         thStatus: "स्थिती",
         thAmount: "रक्कम",
+        monthLabel: "महिना",
+        thPurpose: "कारण",
+        loading: "लोड होत आहे...",
         thTerm: "कालावधी",
         thActions: "कृती",
         recordShare: "हप्ता नोंदवा",
@@ -1402,6 +1472,23 @@
         langChip: "EN",
         viewAll: "सर्व पहा →",
         loanSnapshot: "कर्ज सारांश",
+        loanHistoryTitle: "कर्जदार व कर्ज इतिहास",
+        totalBorrowers: "कर्ज घेतलेले सभासद",
+        totalLoansTaken: "घेतलेली कर्जे",
+        activeBorrowersLabel: "सध्या कर्ज असलेले",
+        currentOutstanding: "सध्याची बाकी",
+        totalBorrowed: "एकूण घेतलेले कर्ज",
+        currentStatus: "सध्याची स्थिती",
+        loanStatus: "कर्ज स्थिती",
+        loanHistory: "कर्ज इतिहास",
+        viewLoanHistory: "इतिहास पहा",
+        pendingApproval: "मंजुरी प्रलंबित",
+        closedLoan: "बंद",
+        activeLoan: "चालू",
+        previousLoan: "लेजरमधील जुने कर्ज",
+        noBorrowers: "अजून कोणत्याही सभासदाने कर्ज घेतलेले नाही.",
+        noLoanHistory: "मागील कर्जाची नोंद नाही.",
+        loanHistoryLoadError: "कर्ज इतिहास लोड करता आला नाही",
         societySnapshot: "सोसायटी सारांश",
         thShare: "हप्ता",
         thRepaid: "परतफेड",
@@ -1409,7 +1496,7 @@
         collectionRate: "वसुली दर",
         avgLoan: "सरासरी बाकी कर्ज",
         pendingReqs: "प्रलंबित विनंत्या",
-        approvedLoans: "मंजूर वाटप",
+        approvedLoans: "वितरित कर्ज",
         pinChipOpen: "उघडे",
         pinChipReadOnly: "फक्त पहा",
         pinChipOff: "पिन",
@@ -1427,6 +1514,8 @@
     let currentMonthId = null;
     let currentSheet = null;
     let editingMemberId = null;
+    let memberWhatsappMember = null;
+    let memberWhatsappPayload = null;
     let fineManuallyEdited = false;
     let interestManuallyEdited = false;
     let authState = { pin_enabled: false, unlocked: true };
@@ -1508,9 +1597,10 @@
       document.getElementById("railViewLoansBtn").textContent = t("viewAll");
       document.getElementById("railCashTitle").textContent = t("cashTitle");
       document.getElementById("railLoansTitle").textContent = t("loansTitle");
-      document.getElementById("loanSummaryTitle").textContent = t("loanSnapshot");
+      document.getElementById("loanSummaryTitle").textContent = t("loanHistoryTitle");
       document.getElementById("societySnapshotTitle").textContent = t("societySnapshot");
       document.getElementById("addLoanBtn").textContent = t("addLoan");
+      document.getElementById("loanHistoryCloseBtn").textContent = t("close");
       document.getElementById("langTopBtn").textContent = t("langChip");
 
       const lockTop = document.getElementById("lockTopBtn");
@@ -1532,7 +1622,7 @@
 
       document.querySelector('[data-loan-filter="ALL"]').textContent = t("all");
       document.querySelector('[data-loan-filter="REQUESTED"]').textContent = t("pending");
-      document.querySelector('[data-loan-filter="APPROVED"]').textContent = t("approved");
+      document.querySelector('[data-loan-filter="DISBURSED"]').textContent = t("disbursed");
 
       const banner = document.getElementById("readOnlyBanner");
       banner.querySelector("span").innerHTML = `<strong>${t("readOnlyBanner")}</strong>`;
@@ -1720,6 +1810,7 @@
 
       renderMembersTable();
       renderLoansSection();
+      loadLoanHistory();
 
       const extraNote = m.extra_note ? ` <span class="muted">(${esc(m.extra_note)})</span>` : "";
       const cashHtml = `
@@ -1742,7 +1833,7 @@
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <strong style="display:block;">${fmt(l.amount)}</strong>
-              <span class="tag ${l.status === "APPROVED" ? "tag-approved" : "tag-pending"}" style="padding:1px 8px;font-size:11px;">${l.status === "APPROVED" ? t("approved") : t("pending")}</span>
+              <span class="tag ${["APPROVED", "DISBURSED"].includes(l.status) ? "tag-approved" : "tag-pending"}" style="padding:1px 8px;font-size:11px;">${["APPROVED", "DISBURSED"].includes(l.status) ? t("disbursed") : t("pending")}</span>
             </div>
           </div>`).join("")
           + (!readOnly() ? `<button class="btn-ghost btn-sm" style="width:100%;margin-top:12px;" onclick="openAddLoanModal()">${t("addLoan")}</button>` : "")
@@ -1787,63 +1878,33 @@
       `;
     }
 
+    function loanScreenContext() {
+      return {
+        t: t,
+        fmt: fmt,
+        esc: esc,
+        lang: lang,
+        monthNames: lang === "en" ? MONTHS_EN : MONTHS_MR,
+        societyId: activeSocietyId,
+      };
+    }
+
     function renderLoansSection() {
-      const sum = currentSheet.summary;
-      const loansBody = document.getElementById("loansBody");
-      const filtered = currentSheet.loans.filter((l) => loanFilter === "ALL" || l.status === loanFilter);
-      const reqCount = currentSheet.loans.filter((l) => l.status === "REQUESTED").length;
-      const appCount = currentSheet.loans.filter((l) => l.status === "APPROVED").length;
-      const membersWithLoans = currentSheet.entries.filter((e) => e.closing_loan_balance > 0).length;
-      const avgLoan = membersWithLoans > 0 ? Math.round(sum.total_outstanding_loans / membersWithLoans) : 0;
-      document.getElementById("loanSummaryBody").innerHTML = `
-        <div class="snapshot-grid" style="margin-bottom:12px;">
-          <div class="snapshot-tile"><span class="label">${t("approvedLoans")}</span><span class="val">${fmt(sum.loans_disbursed)}</span></div>
-          <div class="snapshot-tile"><span class="label">${t("pendingReqs")}</span><span class="val">${reqCount}</span></div>
-          <div class="snapshot-tile"><span class="label">${t("membersWithLoans")}</span><span class="val">${membersWithLoans}</span></div>
-          <div class="snapshot-tile"><span class="label">${t("avgLoan")}</span><span class="val">${fmt(avgLoan)}</span></div>
-        </div>
-        <div class="summary-row total"><span>${t("totalPendingLoan")}</span><span>${fmt(sum.total_outstanding_loans)}</span></div>
-      `;
-      document.getElementById("loansSubMeta").textContent = lang === "en"
-        ? `${appCount} approved (${fmt(sum.loans_disbursed)}) · ${reqCount} pending · ${fmt(sum.total_outstanding_loans)} total pending balance`
-        : `${appCount} मंजूर (${fmt(sum.loans_disbursed)}) · ${reqCount} बाकी · एकूण बाकी कर्ज ${fmt(sum.total_outstanding_loans)}`;
+      const context = loanScreenContext();
+      LoanScreen.render({
+        sheet: currentSheet,
+        filter: loanFilter,
+        readOnly: readOnly(),
+        context: context,
+      });
+    }
 
-      if (!filtered.length) {
-        loansBody.innerHTML = `<div class="muted" style="padding:28px 18px;text-align:center;">${t("noLoans")}</div>`;
-        return;
-      }
+    function loadLoanHistory() {
+      LoanScreen.loadHistory(api, activeSocietyId, loanScreenContext());
+    }
 
-      loansBody.innerHTML = `
-        <table class="responsive-cards loans-cards">
-          <thead>
-            <tr>
-              <th style="width:50px;">#</th>
-              <th>${t("thMember")}</th>
-              <th class="r">${t("thAmount")}</th>
-              <th class="c">${t("thTerm")}</th>
-              <th class="c">${t("thStatus")}</th>
-              <th class="r">${t("thActions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filtered.map((l) => `
-              <tr>
-                <td class="muted cell-sr">${l.sr_no}</td>
-                <td class="cell-primary" data-no-label="1">
-                  <strong><span class="sr-inline">${l.sr_no}.</span>${esc(l.member_name)}</strong>
-                  <div class="breakdown">${esc(l.purpose || t("tabLoans"))}</div>
-                </td>
-                <td class="r" data-label="${esc(t("thAmount"))}"><strong>${fmt(l.amount)}</strong></td>
-                <td class="c" data-label="${esc(t("thTerm"))}"><span class="note-badge" style="margin-left:0;">${l.term_months > 0 ? `${l.term_months} mo` : t("flexible")}</span></td>
-                <td class="c cell-status" data-no-label="1"><span class="tag ${l.status === "APPROVED" ? "tag-approved" : "tag-pending"}">${l.status === "APPROVED" ? t("approved") : t("pending")}</span></td>
-                <td class="r cell-actions" data-no-label="1" style="white-space:nowrap;">
-                  ${!readOnly() && l.status !== "APPROVED" ? `<button class="btn-primary btn-sm" onclick="approveLoan(${l.id})">${t("approve")}</button>` : ""}
-                  ${!readOnly() ? `<button class="btn-danger btn-sm" onclick="deleteLoan(${l.id})">${t("del")}</button>` : ""}
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>`;
+    function viewLoanHistory(memberId) {
+      LoanScreen.openHistory(memberId, loanScreenContext());
     }
 
     function renderMembersTable() {
@@ -1885,7 +1946,10 @@
               </span>
             </td>
             <td class="r cell-actions" data-no-label="1">
-              <button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${readOnly() ? t("view") : t("recordShare")}</button>
+              <div class="member-row-actions">
+                ${!readOnly() && e.paid_status !== "PAID" ? `<button class="btn-ghost btn-sm member-remind-btn" onclick="openMemberWhatsapp(${e.member_id})" title="Remind now" aria-label="Remind now"><span class="member-remind-icon" aria-hidden="true">WA</span></button>` : ""}
+                <button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${readOnly() ? t("view") : t("recordShare")}</button>
+              </div>
             </td>
           </tr>`;
       }).join("");
@@ -2157,9 +2221,9 @@
       await loadMonth(currentMonthId);
     }
 
-    async function approveLoan(id) {
-      await api(`/api/loans/${id}`, { method: "PATCH", body: JSON.stringify({ status: "APPROVED" }) });
-      toast("Loan approved");
+    async function disburseLoan(id) {
+      await api(`/api/loans/${id}`, { method: "PATCH", body: JSON.stringify({ status: "DISBURSED" }) });
+      toast("Loan disbursed");
       await loadMonth(currentMonthId);
     }
 
@@ -2193,6 +2257,71 @@
       document.getElementById("waRem").value = d.reminder_mr;
       document.getElementById("waSum").value = d.summary_en;
       document.getElementById("waModal").classList.add("open");
+    }
+
+    async function openMemberWhatsapp(memberId) {
+      try {
+        memberWhatsappPayload = await api(`/api/months/${currentMonthId}/whatsapp`);
+        memberWhatsappMember = memberWhatsappPayload.members.find((member) => member.member_id === memberId);
+        if (!memberWhatsappMember) throw new Error("Member WhatsApp message not found");
+
+        document.getElementById("memberWhatsappTitle").textContent = `${t("whatsappTitle")} · ${memberWhatsappMember.name}`;
+        document.getElementById("memberWhatsappPhoneLabel").childNodes[0].textContent = `${t("mobileNumber")} `;
+        document.getElementById("memberWhatsappPhone").value = memberWhatsappMember.phone || "";
+        document.getElementById("memberWhatsappLanguage").value = lang;
+        document.getElementById("memberWhatsappMessageLabel").childNodes[0].textContent = `${t("whatsappMessage")} `;
+        document.getElementById("memberWhatsappNote").textContent = t("whatsappNote");
+        document.getElementById("memberWhatsappSendBtn").textContent = t("openWhatsapp");
+        updateMemberWhatsappPreview();
+        document.getElementById("memberWhatsappModal").classList.add("open");
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    function updateMemberWhatsappPreview() {
+      if (!memberWhatsappMember) return;
+      const langKey = document.getElementById("memberWhatsappLanguage").value;
+      document.getElementById("memberWhatsappMessage").value = memberWhatsappMember[`message_${langKey}`] || "";
+    }
+
+    async function sendMemberWhatsapp() {
+      const phone = document.getElementById("memberWhatsappPhone").value.trim();
+      const phoneDigits = phone.replace(/\D/g, "");
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+        toast(t("enterMobile"));
+        return;
+      }
+      const popup = window.open("about:blank", "_blank");
+      if (!popup) {
+        toast("Allow pop-ups to open WhatsApp.");
+        return;
+      }
+
+      try {
+        if (phone !== memberWhatsappMember.phone) {
+          await api(`/api/members/${memberWhatsappMember.member_id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ phone }),
+          });
+        }
+        const messages = await api(`/api/months/${currentMonthId}/whatsapp`);
+        const member = messages.members.find((entry) => entry.member_id === memberWhatsappMember.member_id);
+        const langKey = document.getElementById("memberWhatsappLanguage").value;
+        const message = document.getElementById("memberWhatsappMessage").value;
+        const url = member && member[`wa_url_${langKey}`];
+        if (!url) throw new Error("Enter a valid phone number, including its country code.");
+
+        const destination = new URL(url);
+        destination.searchParams.set("text", message);
+        popup.opener = null;
+        popup.location.href = destination.toString();
+        closeModal("memberWhatsappModal");
+        toast("WhatsApp opened. Tap Send to deliver the message.");
+      } catch (err) {
+        popup.close();
+        toast(err.message);
+      }
     }
 
     function copyEl(id) {
@@ -2266,10 +2395,13 @@
     async function addMember() {
       const name = document.getElementById("newMemberName").value.trim();
       if (!name) return alert("Enter member name");
+      const phone = document.getElementById("newMemberPhone").value.trim();
+      const phoneDigits = phone.replace(/\D/g, "");
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) return alert("Enter a valid mobile number (7–15 digits).");
       try {
         await api("/api/members", {
           method: "POST",
-          body: JSON.stringify({ sr_no: document.getElementById("newMemberSr").value || null, name, phone: document.getElementById("newMemberPhone").value }),
+          body: JSON.stringify({ sr_no: document.getElementById("newMemberSr").value || null, name, phone }),
         });
       } catch (err) {
         toast(err.message);
@@ -2438,17 +2570,47 @@
       toast("PIN saved");
       renderAll();
     }
-    async function removePin() {
-      await api("/api/auth/pin", { method: "POST", body: JSON.stringify({ pin: "" }) });
-      treasurerToken = "";
-      sessionStorage.removeItem(`treasurer_token_${activeSocietyId}`);
-      await refreshAuth();
-      closeModal("lockModal");
-      toast("PIN removed");
-      renderAll();
+    function removePin() {
+      const body = document.getElementById("lockBody");
+      body.innerHTML = `
+        <p class="muted">Enter the current Treasurer PIN to remove PIN protection.</p>
+        <label class="field">Current PIN<input id="currentPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Current PIN" /></label>
+        <div class="inline-pin-row" style="margin-top:12px;">
+          <button class="btn-ghost" onclick="openLockModal()">Cancel</button>
+          <button class="btn-danger" onclick="confirmRemovePin()">Remove PIN</button>
+        </div>`;
+      document.getElementById("currentPin").focus();
+    }
+    async function confirmRemovePin() {
+      const currentPin = document.getElementById("currentPin").value.trim();
+      if (!currentPin) return alert("Enter the current PIN");
+      try {
+        await api("/api/auth/pin", {
+          method: "POST",
+          body: JSON.stringify({ pin: "", current_pin: currentPin }),
+        });
+        treasurerToken = "";
+        sessionStorage.removeItem(`treasurer_token_${activeSocietyId}`);
+        await refreshAuth();
+        closeModal("lockModal");
+        toast("PIN removed");
+        renderAll();
+      } catch (error) {
+        alert(error.message);
+      }
     }
 
-    init();
+    async function boot() {
+      const response = await fetch("./components/loans.html");
+      if (!response.ok) throw new Error(`Could not load Loans screen (${response.status})`);
+      document.getElementById("tabPanelLoans").innerHTML = await response.text();
+      await init();
+    }
+
+    boot().catch((error) => {
+      console.error("Application startup failed", error);
+      toast(error.message || String(error));
+    });
   </script>
 </body>
 </html>
