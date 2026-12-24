@@ -935,14 +935,66 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         ids = {s["id"] for s in json.loads(soc_list_body)}
         assert {"default", "second-group"} <= ids
 
-        # Delete non-default society works; deleting default is rejected
-        code, _ = _req(f"{base}/api/societies/{soc2_id}", "DELETE")
-        assert code == 200
+        assert _req(f"{base}/api/societies/{soc2_id}", "DELETE")[0] == 200
         try:
             _req(f"{base}/api/societies/default", "DELETE")
             assert False, "Expected HTTP 400 when deleting default society"
         except urllib.error.HTTPError as err:
             assert err.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_empty_registry_allows_creating_and_deleting_societies(tmp_path):
+    db_file = tmp_path / "empty_mode.db"
+    server = create_server(db_file, host="127.0.0.1", port=0, enable_auto_backup=False, auto_create_default=False)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert not db_file.exists()
+        code, body = _req(f"{base}/api/societies")
+        assert code == 200
+        assert json.loads(body) == []
+
+        code, created_body = _req(
+            f"{base}/api/societies",
+            "POST",
+            {"name": "Starter Group", "monthly_share": 500, "start_year": 2026, "start_month": 3},
+        )
+        assert code == 201
+        soc_id = json.loads(created_body)["id"]
+
+        code, member_body = _req(
+            f"{base}/api/members",
+            "POST",
+            {"name": "First Member", "phone": "9876543210"},
+            headers={"X-Society-Id": soc_id},
+        )
+        assert code == 201
+        assert json.loads(member_body)["name"] == "First Member"
+
+        code, list_body = _req(f"{base}/api/societies")
+        assert code == 200
+        assert [item["id"] for item in json.loads(list_body)] == [soc_id]
+
+        code, del_body = _req(f"{base}/api/societies/{soc_id}", "DELETE")
+        assert code == 200
+        assert json.loads(del_body)["deleted"] is True
+
+        code, after_body = _req(f"{base}/api/societies")
+        assert code == 200
+        assert json.loads(after_body) == []
+
+        # Deleting a pre-existing default DB also succeeds in empty-registry mode
+        SocietyDB(db_file)
+        assert db_file.exists()
+        code, del_def = _req(f"{base}/api/societies/default", "DELETE")
+        assert code == 200
+        assert json.loads(del_def)["deleted"] is True
+        assert not db_file.exists()
     finally:
         server.shutdown()
         server.server_close()

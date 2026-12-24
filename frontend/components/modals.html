@@ -363,6 +363,20 @@
         <button class="btn-ghost" onclick="closeModal('settingsModal')">Cancel</button>
         <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
       </div>
+      <div class="danger-zone" id="deleteSocietySection">
+        <div>
+          <strong id="dangerZoneTitle">Delete this society</strong>
+          <div class="muted" id="dangerZoneDesc">Permanently removes this society's database, members, months, loans, and backups.</div>
+        </div>
+        <button type="button" class="btn-danger btn-sm" id="deleteSocietyBtn" onclick="promptDeleteSociety()">Delete Society</button>
+        <div id="deleteSocietyConfirm" class="danger-confirm hidden">
+          <div id="deleteSocietyPrompt" class="muted"></div>
+          <div class="danger-confirm-actions">
+            <button type="button" class="btn-ghost btn-sm" onclick="cancelDeleteSociety()" id="deleteSocietyCancelBtn">Cancel</button>
+            <button type="button" class="btn-danger btn-sm" onclick="confirmDeleteSociety()" id="deleteSocietyConfirmBtn">Confirm Delete</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

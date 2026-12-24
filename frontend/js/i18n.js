@@ -7,7 +7,16 @@
       document.getElementById("menuWhatsappBtn").textContent = t("menuWhatsapp");
       document.getElementById("menuMembersBtn").textContent = t("menuMembers");
       document.getElementById("auditMenuBtn").textContent = t("auditHistory");
+      document.getElementById("menuNewSocietyBtn").textContent = t("menuNewSociety");
       document.getElementById("menuNewMonthBtn").textContent = t("menuNewMonth");
+      document.getElementById("dangerZoneTitle").textContent = t("dangerZoneTitle");
+      document.getElementById("dangerZoneDesc").textContent = t("dangerZoneDesc");
+      document.getElementById("deleteSocietyBtn").textContent = t("deleteSocietyBtn");
+      document.getElementById("deleteSocietyCancelBtn").textContent = t("cancel");
+      document.getElementById("deleteSocietyConfirmBtn").textContent = t("deleteSocietyConfirmBtn");
+      document.getElementById("emptyMonthTitle").textContent = t("emptyMonthTitle");
+      document.getElementById("emptyMonthSubtitle").textContent = t("emptyMonthSubtitle");
+      document.getElementById("emptyMonthBtn").textContent = t("emptyMonthBtn");
       document.getElementById("menuBackupsBtn").textContent = t("menuBackups");
       document.getElementById("menuSettingsBtn").textContent = t("menuSettings");
       document.getElementById("langMenuBtn").textContent = t("switchLang");
@@ -84,5 +93,9 @@
       lang = lang === "en" ? "mr" : "en";
       closeMenu();
       applyStaticTranslations();
+      if (document.body.classList.contains("no-society")) {
+        applyWelcomeTranslations();
+        return;
+      }
       if (currentSheet) renderAll();
     }

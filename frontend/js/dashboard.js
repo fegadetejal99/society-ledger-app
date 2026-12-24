@@ -1,11 +1,23 @@
     async function init() {
-      await loadSocieties();
+      const hasSociety = await loadSocieties();
+      if (!hasSociety) return;
       await refreshAuth();
       months = await api("/api/months");
       const sel = document.getElementById("monthSelect");
-      sel.innerHTML = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year}</option>`).join("");
+      const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      sel.innerHTML = months.map((m) => `<option value="${m.id}">${names[m.month]} ${m.year}</option>`).join("");
       sel.onchange = () => loadMonth(Number(sel.value));
-      if (months.length > 0) await loadMonth(months[0].id);
+      if (months.length > 0) {
+        document.body.classList.remove("no-months");
+        document.getElementById("emptyMonthView").classList.add("hidden");
+        await loadMonth(months[0].id);
+      } else {
+        currentMonthId = null;
+        currentSheet = null;
+        document.body.classList.add("no-months");
+        document.getElementById("emptyMonthView").classList.remove("hidden");
+        applyStaticTranslations();
+      }
     }
 
     async function loadMonth(id) {

@@ -56,8 +56,9 @@ def create_server(
     port: int = 8080,
     cors_origin: str = "*",
     enable_auto_backup: bool = True,
+    auto_create_default: bool = True,
 ) -> ThreadingHTTPServer:
-    registry = SocietyRegistry(db_path)
+    registry = SocietyRegistry(db_path, auto_create_default=auto_create_default)
     if enable_auto_backup:
         start_auto_backup_scheduler(registry)
     return ThreadingHTTPServer((host, port), make_handler(registry, cors_origin=cors_origin))

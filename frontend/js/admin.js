@@ -150,6 +150,7 @@
       document.getElementById("sWhatsappTemplateEn").value = s.whatsapp_template_en || "";
       document.getElementById("sWhatsappTemplateMr").value = s.whatsapp_template_mr || "";
       document.getElementById("sReminderDays").value = s.reminder_days_before_due || "5";
+      cancelDeleteSociety();
       openModal("settingsModal");
     }
 

@@ -90,6 +90,7 @@ start_all() {
         --db "${DB_PATH}" \
         --host 127.0.0.1 \
         --port "${BACKEND_PORT}" \
+        --no-sample-data \
         > "${RUN_DIR}/backend.log" 2>&1 &
       echo $! > "${BACKEND_PID}"
     )
@@ -101,8 +102,20 @@ start_all() {
   else
     (
       cd "${ROOT_DIR}/frontend"
-      nohup python3 -m http.server "${FRONTEND_PORT}" --bind 127.0.0.1 \
-        > "${RUN_DIR}/frontend.log" 2>&1 &
+      nohup python3 - "${FRONTEND_PORT}" <<'PY' > "${RUN_DIR}/frontend.log" 2>&1 &
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+class NoCacheHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
+        super().end_headers()
+
+port = int(sys.argv[1])
+ThreadingHTTPServer(("127.0.0.1", port), NoCacheHandler).serve_forever()
+PY
       echo $! > "${FRONTEND_PID}"
     )
     echo "Started frontend UI (PID $(cat "${FRONTEND_PID}")) -> http://127.0.0.1:${FRONTEND_PORT}"

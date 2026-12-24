@@ -53,6 +53,7 @@ society-ledger-app/
 ```
 
 Open **http://127.0.0.1:3000** (override ports or DB with `BACKEND_PORT=... FRONTEND_PORT=... DB_PATH=... ./app.sh start`).
+Fresh app starts do not create sample society data.
 
 ## Run Manually (Two Separate Processes)
 
@@ -70,7 +71,7 @@ Open **http://127.0.0.1:3000** (override ports or DB with `BACKEND_PORT=... FRON
 **1. Start the Backend API (`:8080`)**
 ```bash
 cd backend
-PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080
+PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080 --no-sample-data
 ```
 
 **2. Start the Frontend UI (`:3000`)**

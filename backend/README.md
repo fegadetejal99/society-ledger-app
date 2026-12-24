@@ -4,9 +4,10 @@ Standalone Python REST API + SQLite backend (**zero external dependencies**, Pyt
 
 ## Run
 ```bash
-PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080
+PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080 --no-sample-data
 ```
 
+Use `--no-sample-data` to keep a fresh database empty.
 Supports CORS (`--cors-origin`, default `*`) so the separate `frontend/` app can run on any host/port.
 API responses are not cached and include basic anti-sniffing, frame, and referrer-policy headers. Scheduled backup failures are logged to the server's standard error output.
 

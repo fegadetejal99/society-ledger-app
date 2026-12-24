@@ -25,14 +25,15 @@ class SocietyRegistry:
       every society completely separate members, months, loans, settings, PINs, and backups.
     """
 
-    def __init__(self, default_db_path: str | Path) -> None:
+    def __init__(self, default_db_path: str | Path, auto_create_default: bool = True) -> None:
         self.default_db_path = Path(default_db_path)
         self.default_db_path.parent.mkdir(parents=True, exist_ok=True)
         self.societies_dir = self.default_db_path.parent / "societies"
         self.societies_dir.mkdir(parents=True, exist_ok=True)
-        self._cache: dict[str, SocietyDB] = {
-            "default": SocietyDB(self.default_db_path)
-        }
+        self._auto_create_default = auto_create_default
+        self._cache: dict[str, SocietyDB] = {}
+        if auto_create_default or self.default_db_path.exists():
+            self._cache["default"] = SocietyDB(self.default_db_path)
 
     def _validate_id(self, society_id: str) -> str:
         sid = (society_id or "default").strip().lower()
@@ -45,7 +46,16 @@ class SocietyRegistry:
     def get(self, society_id: str = "default") -> tuple[str, SocietyDB]:
         sid = self._validate_id(society_id)
         if sid in self._cache:
+            if sid == "default" and not self.default_db_path.exists():
+                self._cache.pop("default", None)
+                raise FileNotFoundError(f"Society not found: {sid}")
             return sid, self._cache[sid]
+        if sid == "default":
+            if self.default_db_path.exists():
+                db = SocietyDB(self.default_db_path)
+                self._cache["default"] = db
+                return sid, db
+            raise FileNotFoundError(f"Society not found: {sid}")
         db_file = self.societies_dir / sid / "society.db"
         if not db_file.exists():
             raise FileNotFoundError(f"Society not found: {sid}")
@@ -72,7 +82,8 @@ class SocietyRegistry:
                 "is_default": is_default,
             }
 
-        items.append(summarize("default", self._cache["default"], True))
+        if "default" in self._cache and self.default_db_path.exists():
+            items.append(summarize("default", self._cache["default"], True))
         if self.societies_dir.exists():
             for child in sorted(self.societies_dir.iterdir()):
                 if not child.is_dir():
@@ -137,7 +148,20 @@ class SocietyRegistry:
     def delete_society(self, society_id: str) -> bool:
         sid = self._validate_id(society_id)
         if sid == "default":
-            raise ValueError("Cannot delete the default society.")
+            if self._auto_create_default:
+                raise ValueError("Cannot delete the default society.")
+            self._cache.pop("default", None)
+            deleted = False
+            for path in (
+                self.default_db_path,
+                Path(f"{self.default_db_path}-wal"),
+                Path(f"{self.default_db_path}-shm"),
+                Path(f"{self.default_db_path}-journal"),
+            ):
+                if path.exists():
+                    path.unlink()
+                    deleted = True
+            return deleted
         folder = self.societies_dir / sid
         self._cache.pop(sid, None)
         if not folder.exists():
