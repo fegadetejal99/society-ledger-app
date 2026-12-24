@@ -95,6 +95,18 @@ class PostRoutes:
                 self._send_json(201, member)
                 return
 
+            if len(parts) == 4 and parts[:2] == ["api", "members"] and parts[3] == "settle-delete":
+                result = db.settle_and_delete_member(
+                    int(parts[2]),
+                    actor=self._audit_actor(db),
+                    note=str(body.get("note", "")),
+                )
+                if not result:
+                    self._send_json(404, {"error": "Member not found"})
+                    return
+                self._send_json(200, result)
+                return
+
             if parts == ["api", "months"]:
                 raw_open = body.get("opening_cash")
                 opening_cash = None if raw_open is None or raw_open == "" else int(raw_open)

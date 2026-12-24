@@ -368,14 +368,86 @@
           <strong id="dangerZoneTitle">Delete this society</strong>
           <div class="muted" id="dangerZoneDesc">Permanently removes this society's database, members, months, loans, and backups.</div>
         </div>
-        <button type="button" class="btn-danger btn-sm" id="deleteSocietyBtn" onclick="promptDeleteSociety()">Delete Society</button>
-        <div id="deleteSocietyConfirm" class="danger-confirm hidden">
-          <div id="deleteSocietyPrompt" class="muted"></div>
-          <div class="danger-confirm-actions">
-            <button type="button" class="btn-ghost btn-sm" onclick="cancelDeleteSociety()" id="deleteSocietyCancelBtn">Cancel</button>
-            <button type="button" class="btn-danger btn-sm" onclick="confirmDeleteSociety()" id="deleteSocietyConfirmBtn">Confirm Delete</button>
-          </div>
+        <button type="button" class="btn-danger btn-sm" id="deleteSocietyBtn" onclick="openDeleteSocietyModal()">Delete Society</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Delete Society Confirmation Popup -->
+  <div class="backdrop" id="deleteSocietyConfirmModal" onclick="if(event.target===this) closeModal('deleteSocietyConfirmModal')">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3 id="delSocModalTitle" style="color:var(--red);">Delete Society</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('deleteSocietyConfirmModal')">Close</button>
+      </div>
+      <div id="delSocSummary" class="settlement-box danger"></div>
+      <p class="muted" id="delSocWarning" style="margin:12px 0 0;">This permanently deletes the society's database, members, months, loans, and backups. This action cannot be undone.</p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('deleteSocietyConfirmModal')" id="delSocCancelBtn">Cancel</button>
+        <button class="btn-danger" onclick="confirmDeleteSociety()" id="delSocConfirmBtn">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Member Modal (with Confirmation Step) -->
+  <div class="backdrop" id="memberEditModal" onclick="if(event.target===this) closeModal('memberEditModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="editMemberModalTitle">Edit Member</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('memberEditModal')">Close</button>
+      </div>
+      <div id="editMemberFormPane">
+        <div class="form-grid">
+          <label class="field">
+            <span id="emLabelSr">Sr No</span>
+            <input id="emSr" type="number" min="1" />
+          </label>
+          <label class="field">
+            <span id="emLabelPhone">Mobile Number</span>
+            <input id="emPhone" type="tel" autocomplete="tel" placeholder="Optional (7–15 digits)" />
+          </label>
+          <label class="field full">
+            <span id="emLabelName">Full Name *</span>
+            <input id="emName" required />
+          </label>
+          <label class="field full">
+            <span id="emLabelNotes">Notes</span>
+            <input id="emNotes" placeholder="Optional note" />
+          </label>
         </div>
+        <div id="editMemberError" class="onboarding-error hidden" role="alert"></div>
+        <div class="modal-foot">
+          <button class="btn-ghost" onclick="closeModal('memberEditModal')" id="emCancelBtn">Cancel</button>
+          <button class="btn-primary" onclick="reviewMemberEdit()" id="emReviewBtn">Save Changes</button>
+        </div>
+      </div>
+      <div id="editMemberConfirmPane" class="hidden">
+        <p class="muted" id="emConfirmIntro" style="margin-top:0;">Please confirm the following member updates:</p>
+        <div id="emConfirmDiff" class="settlement-box"></div>
+        <div class="modal-foot">
+          <button class="btn-ghost" onclick="cancelMemberEditConfirm()" id="emBackBtn">← Back</button>
+          <button class="btn-primary" onclick="confirmMemberEdit()" id="emConfirmBtn">Confirm Update</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member Settlement & Exit/Delete Confirmation Popup -->
+  <div class="backdrop" id="memberDeleteModal" onclick="if(event.target===this) closeModal('memberDeleteModal')">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-head">
+        <h3 id="delMemberModalTitle" style="color:var(--red);">Settle &amp; Remove Member</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('memberDeleteModal')">Close</button>
+      </div>
+      <div id="delMemberSettlementBody"></div>
+      <label class="field" style="margin-top:12px;">
+        <span id="delMemberNoteLabel">Settlement Note (optional)</span>
+        <input id="delMemberNote" placeholder="e.g. Paid via UPI / Cash" />
+      </label>
+      <p class="muted" id="delMemberHint" style="margin:10px 0 0;">Member will be removed from active rosters after settling shares and pending dues. Past closed months and the audit log remain preserved.</p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('memberDeleteModal')" id="delMemberCancelBtn">Cancel</button>
+        <button class="btn-danger" onclick="confirmMemberSettlementExit()" id="delMemberConfirmBtn">Confirm Settlement &amp; Delete</button>
       </div>
     </div>
   </div>

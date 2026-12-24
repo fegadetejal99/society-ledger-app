@@ -145,11 +145,26 @@
       align-items: center;
       margin-bottom: 14px;
     }
-    .welcome-notice-top .chip-btn {
+    .welcome-notice-top .chip-btn,
+    .welcome-notice-top .lang-select {
       position: absolute;
       right: 0;
       top: 0;
     }
+    .lang-select {
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 36px;
+      max-width: 150px;
+    }
+    .lang-select:hover { border-color: #cbd5e1; background: #fff; }
     .welcome-notice h2 {
       margin: 0 0 8px;
       font-size: clamp(20px, 3vw, 23px);
@@ -403,6 +418,31 @@
       gap: 8px;
     }
     .danger-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .settlement-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: var(--surface-alt);
+    }
+    .settlement-box.danger {
+      border-color: #fecaca;
+      background: var(--red-soft);
+      color: var(--text);
+    }
+    .settlement-net {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .settlement-net.payout { background: var(--accent-soft); border: 1px solid #99f6e4; color: var(--accent-dark); }
+    .settlement-net.collect { background: var(--amber-soft); border: 1px solid #fde68a; color: var(--amber); }
+    .settlement-net.even { background: var(--line-soft); border: 1px solid var(--line); color: var(--text); }
+    .member-dir-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: nowrap; white-space: nowrap; }
     @media (max-width: 680px) {
       .onboarding-head { flex-direction: column; }
       .onboarding-submit { width: 100%; }

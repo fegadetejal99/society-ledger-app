@@ -34,7 +34,7 @@ def test_paid_member_message_still_prompts_for_outstanding_loan():
 
     text = _build_member_whatsapp_text(entry, month, settings, lang="en")
 
-    assert "🏦 Remaining loan: *₹5,000*" in text
+    assert "- Remaining loan: *₹5,000*" in text
     assert "agreed loan repayment" in text
     entry["closing_loan_balance"] = 0
     no_loan_text = _build_member_whatsapp_text(entry, month, settings, lang="en")
@@ -61,14 +61,14 @@ def test_unpaid_whatsapp_reminder_has_polished_bilingual_format():
 
     text_en = _build_member_whatsapp_text(entry, month, settings, lang="en")
     assert "*December 2025 Payment Summary*" in text_en
-    assert "💰 Monthly share: *₹1,000*" in text_en
-    assert "🏦 Remaining loan: *₹6,000*" in text_en
-    assert "📅 *Due date: 20 December 2025*" in text_en
+    assert "- Monthly share: *₹1,000*" in text_en
+    assert "- Remaining loan: *₹6,000*" in text_en
+    assert "*Due date: 20 December 2025*" in text_en
 
     text_mr = _build_member_whatsapp_text(entry, month, settings, lang="mr")
     assert "*डिसेंबर 2025 चा हप्ता तपशील*" in text_mr
-    assert "💰 मासिक हप्ता: *₹1,000*" in text_mr
-    assert "📅 *देय तारीख: 20 डिसेंबर*" in text_mr
+    assert "- मासिक हप्ता: *₹1,000*" in text_mr
+    assert "*देय तारीख: 20 डिसेंबर*" in text_mr
     assert "कृपया देय तारखेपूर्वी हप्ता जमा करून पावती पाठवा." in text_mr
 
 
@@ -93,7 +93,7 @@ def test_custom_whatsapp_template_expands_supported_fields():
     )
 
     assert message.startswith("*Green Society*\nHi Member One")
-    assert "💰 Monthly share: *₹1,500*" in message
+    assert "- Monthly share: *₹1,500*" in message
     assert "Due: 20 January 2026" in message
     assert "{society}" not in message
 
@@ -746,7 +746,7 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         code, wa_body = _req(f"{base}/api/months/{month_id}/whatsapp")
         assert code == 200
         current_month_message = json.loads(wa_body)["members"][0]["message_en"]
-        assert "🏦 Remaining loan: *₹68,000*" in current_month_message
+        assert "- Remaining loan: *₹68,000*" in current_month_message
 
         # 4. Save an explicit pre-rollover snapshot, then roll over without an extra snapshot.
         code, snapshot_body = _req(f"{base}/api/backups", "POST", {"reason": "manual"})
@@ -995,6 +995,88 @@ def test_empty_registry_allows_creating_and_deleting_societies(tmp_path):
         assert code == 200
         assert json.loads(del_def)["deleted"] is True
         assert not db_file.exists()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_member_update_audit_and_settlement_exit(tmp_path):
+    db_file = tmp_path / "settlement.db"
+    server = create_server(db_file, host="127.0.0.1", port=0, enable_auto_backup=False)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        m1 = json.loads(_req(f"{base}/api/members", "POST", {"name": "Alice", "phone": "9876543210", "sr_no": 1})[1])
+        m2 = json.loads(_req(f"{base}/api/members", "POST", {"name": "Bob", "phone": "9123456780", "sr_no": 2})[1])
+        month = json.loads(_req(f"{base}/api/months", "POST", {"year": 2026, "month": 1, "opening_cash": 100000})[1])
+
+        # Edit member with audit trail
+        code, upd_body = _req(f"{base}/api/members/{m1['id']}", "PATCH", {"name": "Alice Rao", "notes": "Verified"})
+        assert code == 200
+        assert json.loads(upd_body)["name"] == "Alice Rao"
+
+        # Alice: share 36000, loan balance 32000, unpaid interest 320 -> net refund +3680
+        _req(
+            f"{base}/api/months/{month['id']}/entries/{m1['id']}",
+            "PUT",
+            {
+                "share": 1000,
+                "original_loan_amount": 40000,
+                "opening_loan_balance": 32000,
+                "repaid_amount": 0,
+                "total_share": 36000,
+                "paid_status": "PENDING",
+            },
+        )
+        # Bob: share 10000, loan balance 25000, unpaid interest 250 -> net owed by Bob -15250
+        _req(
+            f"{base}/api/months/{month['id']}/entries/{m2['id']}",
+            "PUT",
+            {
+                "share": 1000,
+                "original_loan_amount": 30000,
+                "opening_loan_balance": 25000,
+                "repaid_amount": 0,
+                "total_share": 10000,
+                "paid_status": "PENDING",
+            },
+        )
+
+        # Settlement preview for Alice
+        code, s1_body = _req(f"{base}/api/members/{m1['id']}/settlement")
+        assert code == 200
+        s1 = json.loads(s1_body)
+        assert s1["share_refund"] == 36000
+        assert s1["loan_balance"] == 32000
+        assert s1["pending_interest_fine"] == 320
+        assert s1["net_payout"] == 3680
+        assert s1["direction"] == "society_pays_member"
+
+        # Execute Alice exit -> closing cash drops from 100000 to 96320
+        code, exit1_body = _req(f"{base}/api/members/{m1['id']}/settle-delete", "POST", {"note": "Paid via UPI"})
+        assert code == 200
+        assert json.loads(exit1_body)["deleted"] is True
+        sheet_after_alice = json.loads(_req(f"{base}/api/months/{month['id']}")[1])
+        assert sheet_after_alice["summary"]["closing_cash"] == 96320
+        assert [m["id"] for m in json.loads(_req(f"{base}/api/members")[1])] == [m2["id"]]
+
+        # Execute Bob exit -> Bob pays society 15250 -> closing cash becomes 96320 + 15250 = 111570
+        code, exit2_body = _req(f"{base}/api/members/{m2['id']}/settle-delete", "POST", {"note": "Collected cash"})
+        assert code == 200
+        exit2 = json.loads(exit2_body)["settlement"]
+        assert exit2["net_payout"] == -15250
+        assert exit2["direction"] == "member_pays_society"
+        sheet_after_bob = json.loads(_req(f"{base}/api/months/{month['id']}")[1])
+        assert sheet_after_bob["summary"]["closing_cash"] == 111570
+        assert json.loads(_req(f"{base}/api/members")[1]) == []
+
+        # Audit log records update and both settled exits
+        events = json.loads(_req(f"{base}/api/audit")[1])
+        actions = {(e["entity_type"], e["action"]) for e in events}
+        assert ("member", "updated") in actions
+        assert ("member", "settled_exit") in actions
     finally:
         server.shutdown()
         server.server_close()

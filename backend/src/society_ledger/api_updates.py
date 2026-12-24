@@ -65,7 +65,7 @@ class UpdateRoutes:
             body = self._read_json()
 
             if len(parts) == 3 and parts[:2] == ["api", "members"]:
-                updated = db.update_member(int(parts[2]), body)
+                updated = db.update_member(int(parts[2]), body, actor=self._audit_actor(db))
                 self._send_json(200 if updated else 404, updated or {"error": "Not found"})
                 return
 

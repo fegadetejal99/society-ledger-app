@@ -1,25 +1,36 @@
     const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
 
+    function populateLangSelects() {
+      const optionsHtml = LANG_OPTIONS.map(
+        (opt) => `<option value="${opt.code}">${opt.label}</option>`
+      ).join("");
+      ["langSelect", "welcomeLangSelect", "welcomeLangSelectWizard"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.options.length !== LANG_OPTIONS.length) {
+          el.innerHTML = optionsHtml;
+        }
+        el.value = lang;
+      });
+      document.documentElement.lang = lang;
+    }
+
     function applyStaticTranslations() {
+      populateLangSelects();
       document.getElementById("skipToContent").textContent = t("skipToContent");
       document.getElementById("exportTopBtn").textContent = t("export");
       document.getElementById("menuBtn").textContent = t("menu");
       document.getElementById("menuWhatsappBtn").textContent = t("menuWhatsapp");
       document.getElementById("menuMembersBtn").textContent = t("menuMembers");
       document.getElementById("auditMenuBtn").textContent = t("auditHistory");
-      document.getElementById("menuNewSocietyBtn").textContent = t("menuNewSociety");
-      document.getElementById("menuNewMonthBtn").textContent = t("menuNewMonth");
       document.getElementById("dangerZoneTitle").textContent = t("dangerZoneTitle");
       document.getElementById("dangerZoneDesc").textContent = t("dangerZoneDesc");
       document.getElementById("deleteSocietyBtn").textContent = t("deleteSocietyBtn");
-      document.getElementById("deleteSocietyCancelBtn").textContent = t("cancel");
-      document.getElementById("deleteSocietyConfirmBtn").textContent = t("deleteSocietyConfirmBtn");
       document.getElementById("emptyMonthTitle").textContent = t("emptyMonthTitle");
       document.getElementById("emptyMonthSubtitle").textContent = t("emptyMonthSubtitle");
       document.getElementById("emptyMonthBtn").textContent = t("emptyMonthBtn");
       document.getElementById("menuBackupsBtn").textContent = t("menuBackups");
       document.getElementById("menuSettingsBtn").textContent = t("menuSettings");
-      document.getElementById("langMenuBtn").textContent = t("switchLang");
       document.getElementById("searchInput").placeholder = t("searchPlaceholder");
       document.getElementById("rolloverBtn").textContent = t("closeMonth");
       document.getElementById("thMember").textContent = t("thMember");
@@ -40,7 +51,6 @@
       document.getElementById("loanHistoryCloseBtn").textContent = t("close");
       document.getElementById("entrySaveBtn").textContent = t("saveRecord");
       document.getElementById("paymentStatusHint").textContent = t("paymentStatusHint");
-      document.getElementById("langTopBtn").textContent = t("langChip");
 
       const lockTop = document.getElementById("lockTopBtn");
       lockTop.classList.remove("locked", "unlocked");
@@ -76,7 +86,7 @@
       // Refresh month names in month picker
       const msel = document.getElementById("monthSelect");
       if (msel && months.length) {
-        const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+        const names = getMonthNames();
         const cur = msel.value;
         msel.innerHTML = months.map((m) => `<option value="${m.id}">${names[m.month]} ${m.year}</option>`).join("");
         if (cur) msel.value = cur;
@@ -89,8 +99,10 @@
       }
     }
 
-    function toggleLang() {
-      lang = lang === "en" ? "mr" : "en";
+    function setLang(code) {
+      if (!LANG_OPTIONS.some((opt) => opt.code === code)) return;
+      lang = code;
+      localStorage.setItem("app_lang", code);
       closeMenu();
       applyStaticTranslations();
       if (document.body.classList.contains("no-society")) {
@@ -98,4 +110,10 @@
         return;
       }
       if (currentSheet) renderAll();
+    }
+
+    function toggleLang() {
+      const idx = LANG_OPTIONS.findIndex((opt) => opt.code === lang);
+      const next = LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length].code;
+      setLang(next);
     }
