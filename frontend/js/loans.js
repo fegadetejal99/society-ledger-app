@@ -1,7 +1,7 @@
     function openAddLoanModal() {
       document.getElementById("loanMemberSelect").innerHTML = currentSheet.entries
         .map((e) => `<option value="${e.member_id}">${e.sr_no}. ${esc(e.name)}</option>`).join("");
-      document.getElementById("loanModal").classList.add("open");
+      openModal("loanModal");
     }
 
     async function addLoan() {

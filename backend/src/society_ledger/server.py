@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +25,9 @@ from society_ledger.whatsapp import (
     normalize_whatsapp_phone,
 )
 
+logger = logging.getLogger(__name__)
+
+
 def start_auto_backup_scheduler(registry: SocietyRegistry, check_interval_seconds: float = 60.0) -> None:
     """Background daemon that periodically runs scheduled auto-backups for every society."""
     import time
@@ -36,9 +40,9 @@ def start_auto_backup_scheduler(registry: SocietyRegistry, check_interval_second
                         _, db = registry.get(info["id"])
                         db.maybe_run_auto_backup()
                     except Exception:
-                        pass
+                        logger.exception("Scheduled backup failed for society %s", info["id"])
             except Exception:
-                pass
+                logger.exception("Scheduled backup cycle failed")
             time.sleep(check_interval_seconds)
 
     thread = threading.Thread(target=_loop, daemon=True)

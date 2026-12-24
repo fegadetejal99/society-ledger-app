@@ -5,7 +5,7 @@
           list.map((b) => `<tr><td><code style="font-size:12px;word-break:break-all;">${esc(b.filename)}</code></td><td><span class="note-badge">${esc(b.reason)}</span></td><td class="r" style="white-space:nowrap;">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">↓</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">✕</button></td></tr>`).join("") +
           `</tbody></table></div>`
         : `<div class="muted">No backups yet.</div>`;
-      document.getElementById("backupsModal").classList.add("open");
+      openModal("backupsModal");
     }
 
     async function createBackup() {
@@ -46,7 +46,7 @@
       document.getElementById("sBackupFreq").value = s.auto_backup_frequency || "daily";
       document.getElementById("sBackupKeep").value = s.auto_backup_keep || "10";
       document.getElementById("sReminderFooter").value = s.custom_reminder_footer || "";
-      document.getElementById("settingsModal").classList.add("open");
+      openModal("settingsModal");
     }
 
     async function saveSettings() {
@@ -86,7 +86,7 @@
       document.getElementById("nmHint").textContent = defs.source
         ? `Auto-filled from ${defs.source} closing balance (${fmt(defs.opening_cash)}).`
         : "First month — enter your starting opening cash balance.";
-      document.getElementById("newMonthModal").classList.add("open");
+      openModal("newMonthModal");
     }
 
     async function createNewMonth() {
@@ -119,7 +119,7 @@
         title.textContent = "Enable Treasurer PIN";
         body.innerHTML = `<p class="muted">Protect edits with a PIN while keeping viewing open.</p><div class="inline-pin-row"><input id="newPin" type="password" inputmode="numeric" placeholder="e.g. 1234" /><button class="btn-primary" onclick="setPin()">Enable</button></div>`;
       }
-      document.getElementById("lockModal").classList.add("open");
+      openModal("lockModal");
     }
 
     async function unlockPin() {

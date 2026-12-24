@@ -2,7 +2,7 @@
       const d = await api(`/api/months/${currentMonthId}/whatsapp`);
       document.getElementById("waRem").value = d.reminder_mr;
       document.getElementById("waSum").value = d.summary_en;
-      document.getElementById("waModal").classList.add("open");
+      openModal("waModal");
     }
 
     async function openMemberWhatsapp(memberId) {
@@ -19,7 +19,7 @@
         document.getElementById("memberWhatsappNote").textContent = t("whatsappNote");
         document.getElementById("memberWhatsappSendBtn").textContent = t("openWhatsapp");
         updateMemberWhatsappPreview();
-        document.getElementById("memberWhatsappModal").classList.add("open");
+        openModal("memberWhatsappModal");
       } catch (err) {
         toast(err.message);
       }

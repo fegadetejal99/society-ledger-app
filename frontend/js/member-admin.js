@@ -56,7 +56,7 @@
             </tbody>
           </table>
         </div>`;
-      document.getElementById("membersModal").classList.add("open");
+      openModal("membersModal");
     }
 
     async function addMember() {

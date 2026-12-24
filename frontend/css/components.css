@@ -6,6 +6,7 @@
       box-shadow: var(--shadow);
       overflow: hidden;
       margin-bottom: 20px;
+      transition: box-shadow 0.18s ease, border-color 0.18s ease;
     }
     .card-head {
       padding: 14px 18px;
@@ -41,6 +42,10 @@
     input:focus, select:focus, textarea:focus {
       outline: 2px solid rgba(15, 118, 110, 0.2);
       border-color: var(--accent);
+    }
+    input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(15, 118, 110, 0.35);
+      outline-offset: 1px;
     }
 
     /* Clean Airy Table (only 6 columns!) */
@@ -122,6 +127,7 @@
       color: var(--text);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
+    .tab-btn:focus-visible { z-index: 1; }
     .loan-subtabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .subtab {
       background: var(--line-soft);

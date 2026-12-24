@@ -30,8 +30,8 @@
     }
 
     function openNewSocietyModal() {
-      document.getElementById("mainMenu").classList.remove("open");
-      document.getElementById("newSocietyModal").classList.add("open");
+      closeMenu();
+      openModal("newSocietyModal");
     }
 
     async function createSociety() {

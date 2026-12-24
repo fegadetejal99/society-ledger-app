@@ -20,6 +20,7 @@
       overflow-y: auto;
       padding: 20px 22px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+      overscroll-behavior: contain;
     }
     .modal.wide { max-width: 720px; }
     .modal-head {
@@ -73,4 +74,14 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .hidden { display: none !important; }
+    body.modal-open { overflow: hidden; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
 

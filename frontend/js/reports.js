@@ -4,7 +4,7 @@
       const sel = document.getElementById("exportTarget");
       sel.innerHTML = opts.join("");
       sel.value = String(currentMonthId);
-      document.getElementById("exportModal").classList.add("open");
+      openModal("exportModal");
     }
 
     function runExport(kind) {

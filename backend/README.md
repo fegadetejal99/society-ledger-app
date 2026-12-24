@@ -8,6 +8,7 @@ PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080
 ```
 
 Supports CORS (`--cors-origin`, default `*`) so the separate `frontend/` app can run on any host/port.
+API responses are not cached and include basic anti-sniffing, frame, and referrer-policy headers. Scheduled backup failures are logged to the server's standard error output.
 
 ## Modules
 

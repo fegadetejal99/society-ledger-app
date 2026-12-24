@@ -130,6 +130,29 @@ def test_removing_treasurer_pin_requires_current_pin(tmp_path):
         thread.join(timeout=2)
 
 
+def test_api_responses_include_modern_security_headers(tmp_path):
+    server = create_server(
+        tmp_path / "response-headers.db",
+        host="127.0.0.1",
+        port=0,
+        enable_auto_backup=False,
+    )
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health") as response:
+            assert response.headers["Cache-Control"] == "no-store"
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            assert response.headers["X-Frame-Options"] == "DENY"
+            assert response.headers["Referrer-Policy"] == "no-referrer"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_full_ledger_workflow_and_rollover(tmp_path):
     db_file = tmp_path / "test_society.db"
     server = create_server(db_file, host="127.0.0.1", port=0)

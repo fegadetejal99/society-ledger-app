@@ -1,6 +1,7 @@
     const I18N = {
       en: {
         export: "Export",
+        skipToContent: "Skip to main content",
         menu: "Menu ▾",
         menuWhatsapp: "WhatsApp Messages",
         sendWhatsapp: "Send WhatsApp message",
@@ -119,6 +120,7 @@
       },
       mr: {
         export: "निर्यात (Export)",
+        skipToContent: "मुख्य मजकुराकडे जा",
         menu: "मेनू ▾",
         menuWhatsapp: "व्हॉट्सॲप संदेश",
         sendWhatsapp: "व्हॉट्सॲप संदेश पाठवा",

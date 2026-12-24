@@ -4,7 +4,7 @@
       document.getElementById("mOpenCash").value = m.opening_cash;
       document.getElementById("mExtraAdj").value = m.extra_adjustment;
       document.getElementById("mExtraNote").value = m.extra_note || "";
-      document.getElementById("cashModal").classList.add("open");
+      openModal("cashModal");
     }
 
     async function saveMonthMeta() {

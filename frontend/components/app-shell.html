@@ -1,3 +1,4 @@
+  <a class="skip-link" href="#mainContent" id="skipToContent">Skip to main content</a>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -12,7 +13,7 @@
         <button class="chip-btn" onclick="openLockModal()" id="lockTopBtn" title="Treasurer PIN"></button>
         <button class="btn-primary" onclick="openExportModal()" id="exportTopBtn">Export</button>
         <div class="menu-wrap">
-          <button class="btn-ghost" onclick="toggleMenu(event)" id="menuBtn">Menu ▾</button>
+          <button class="btn-ghost" onclick="toggleMenu(event)" id="menuBtn" aria-controls="mainMenu" aria-expanded="false" aria-haspopup="true">Menu ▾</button>
           <div class="dropdown" id="mainMenu">
             <button onclick="openWhatsappModal()" id="menuWhatsappBtn">WhatsApp Messages</button>
             <button onclick="openMembersModal()" id="menuMembersBtn">Members Directory</button>
@@ -28,7 +29,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="mainContent" tabindex="-1">
     <div id="readOnlyBanner" class="banner hidden">
       <span><strong>Read-only mode</strong> — enter the Treasurer PIN to make changes.</span>
       <button class="btn-primary btn-sm" onclick="openLockModal()">Unlock</button>
@@ -39,10 +40,10 @@
 
     <!-- Full-Width Workspace Navigation & Live Rules Strip -->
     <div class="workspace-bar">
-      <div class="tab-bar" role="tablist">
-        <button class="tab-btn active" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
-        <button class="tab-btn" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
-        <button class="tab-btn" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
+      <div class="tab-bar" role="tablist" aria-label="Main views">
+        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tabPanelMembers" tabindex="0" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelLoans" tabindex="-1" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelCash" tabindex="-1" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
       </div>
       <div class="workspace-meta" id="workspaceMeta"></div>
     </div>
