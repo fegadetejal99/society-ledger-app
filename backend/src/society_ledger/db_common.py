@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS months (
     opening_cash INTEGER NOT NULL DEFAULT 0,
     extra_adjustment INTEGER NOT NULL DEFAULT 0,
     extra_note TEXT DEFAULT '',
+    actual_closing_cash INTEGER,
+    actual_closing_bank INTEGER,
+    reconciliation_note TEXT DEFAULT '',
+    reconciled_at TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'OPEN',
     created_at TEXT NOT NULL,
     UNIQUE(year, month)
@@ -54,6 +58,7 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
     opening_due INTEGER NOT NULL DEFAULT 0,
     closing_credit INTEGER NOT NULL DEFAULT 0,
     closing_due INTEGER NOT NULL DEFAULT 0,
+    receipt_no TEXT DEFAULT '',
     remark TEXT DEFAULT '',
     updated_at TEXT NOT NULL,
     UNIQUE(month_id, member_id),
@@ -75,6 +80,18 @@ CREATE TABLE IF NOT EXISTS loans (
     FOREIGN KEY(month_id) REFERENCES months(id) ON DELETE CASCADE,
     FOREIGN KEY(member_id) REFERENCES members(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    entity_label TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 DEFAULT_SETTINGS = {
@@ -95,6 +112,9 @@ DEFAULT_SETTINGS = {
     "auto_backup_keep": "10",
     "whatsapp_country_code": "91",
     "custom_reminder_footer": "Please submit your payment before the due date and share confirmation.",
+    "whatsapp_template_en": "",
+    "whatsapp_template_mr": "",
+    "reminder_days_before_due": "5",
 }
 
 def utc_now() -> str:

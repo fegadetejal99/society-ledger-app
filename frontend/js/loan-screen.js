@@ -66,6 +66,7 @@ window.LoanScreen = (() => {
                 <td class="r" data-label="${context.esc(context.t("currentOutstanding"))}">${context.fmt(borrower.current_loan_balance)}</td>
                 <td class="cell-history" data-label="${context.esc(context.t("loanHistory"))}">
                   <button class="btn-ghost btn-sm loan-history-open" onclick="viewLoanHistory(${borrower.member_id})">${context.t("viewLoanHistory")} (${(historyByMember.get(borrower.member_id) || []).length})</button>
+                  <button class="btn-ghost btn-sm" onclick="viewLoanSchedule(${borrower.member_id})">${context.t("loanSchedule")}</button>
                 </td>
               </tr>`).join("")}</tbody>
           </table>
@@ -112,6 +113,37 @@ window.LoanScreen = (() => {
       </div>` : `<div class="muted">${context.t("noLoanHistory")}</div>`}
     `;
     openModal("loanHistoryModal");
+  }
+
+  function openSchedule(schedule, context) {
+    const member = schedule.member;
+    document.getElementById("loanScheduleTitle").textContent =
+      `${member.sr_no}. ${member.name} · ${context.t("loanSchedule")}`;
+    const payoff = schedule.scheduled_payoff_month
+      ? `${context.monthNames[schedule.scheduled_payoff_month]} ${schedule.scheduled_payoff_year}`
+      : "—";
+    document.getElementById("loanScheduleMeta").textContent =
+      `${context.t("projectedPayoff")}: ${payoff} · ${context.t("overdueAmount")}: ${context.fmt(schedule.overdue_amount)}`;
+    const statusLabels = {
+      PAID: context.t("paid"),
+      UPCOMING: context.t("upcoming"),
+      PARTIAL: context.t("partial"),
+      OVERDUE: context.t("overdue"),
+    };
+    document.getElementById("loanScheduleBody").innerHTML = schedule.installments.length
+      ? `<div class="table-scroll"><table class="responsive-cards"><thead><tr>
+          <th>${context.t("monthLabel")}</th><th class="r">${context.t("scheduledPrincipal")}</th>
+          <th class="r">${context.t("scheduledInterest")}</th><th class="r">${context.t("overdueAmount")}</th><th>${context.t("thStatus")}</th>
+        </tr></thead><tbody>${schedule.installments.map((installment) => `
+          <tr><td>${context.monthNames[installment.month]} ${installment.year}</td>
+          <td class="r">${context.fmt(installment.principal_due)}</td>
+          <td class="r">${context.fmt(installment.interest_due)}</td>
+          <td class="r">${context.fmt(installment.overdue_amount)}</td>
+          <td>${statusLabels[installment.status] || context.esc(installment.status)}</td></tr>`).join("")}</tbody></table></div>
+        <p class="muted">${context.esc(schedule.note)}</p>
+        ${schedule.unscheduled_loan_balance ? `<p class="muted">Flexible-term balance: ${context.fmt(schedule.unscheduled_loan_balance)}</p>` : ""}`
+      : `<div class="muted">${context.t("noSchedule")}${schedule.unscheduled_loan_balance ? ` · Flexible-term balance: ${context.fmt(schedule.unscheduled_loan_balance)}` : ""}</div>`;
+    openModal("loanScheduleModal");
   }
 
   function renderLoans({ sheet, filter, readOnly, context }) {
@@ -199,5 +231,10 @@ window.LoanScreen = (() => {
     renderHistory(context);
   }
 
-  return { render: render, loadHistory: loadHistory, openHistory: openHistory };
+  return {
+    render: render,
+    loadHistory: loadHistory,
+    openHistory: openHistory,
+    openSchedule: openSchedule,
+  };
 })();

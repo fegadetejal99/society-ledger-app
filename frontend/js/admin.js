@@ -8,6 +8,23 @@
       openModal("backupsModal");
     }
 
+    async function openAuditHistory() {
+      try {
+        const events = await api("/api/audit?limit=200");
+        document.getElementById("auditModalTitle").textContent = t("auditHistory");
+        document.getElementById("auditHistoryBody").innerHTML = events.length
+          ? `<div class="table-scroll"><table><thead><tr><th>${t("auditWhen")}</th><th>${t("auditActor")}</th><th>${t("auditAction")}</th><th>Record</th><th>Details</th></tr></thead><tbody>${events.map((event) => {
+            const before = event.old_value ? esc(JSON.stringify(event.old_value, null, 2)) : "—";
+            const after = event.new_value ? esc(JSON.stringify(event.new_value, null, 2)) : "—";
+            return `<tr><td>${esc(new Date(event.created_at).toLocaleString())}</td><td>${esc(event.actor)}</td><td>${esc(event.action)} ${esc(event.entity_type)}</td><td>${esc(event.entity_label)}</td><td><details><summary>${t("before")} / ${t("after")}</summary><pre>${t("before")}: ${before}\n${t("after")}: ${after}</pre></details></td></tr>`;
+          }).join("")}</tbody></table></div>`
+          : `<div class="muted">${t("noAuditEvents")}</div>`;
+        openModal("auditModal");
+      } catch (error) {
+        toast(error.message);
+      }
+    }
+
     async function createBackup() {
       await api("/api/backups", { method: "POST", body: JSON.stringify({ reason: "manual" }) });
       toast("Snapshot saved");
@@ -46,6 +63,9 @@
       document.getElementById("sBackupFreq").value = s.auto_backup_frequency || "daily";
       document.getElementById("sBackupKeep").value = s.auto_backup_keep || "10";
       document.getElementById("sReminderFooter").value = s.custom_reminder_footer || "";
+      document.getElementById("sWhatsappTemplateEn").value = s.whatsapp_template_en || "";
+      document.getElementById("sWhatsappTemplateMr").value = s.whatsapp_template_mr || "";
+      document.getElementById("sReminderDays").value = s.reminder_days_before_due || "5";
       openModal("settingsModal");
     }
 
@@ -69,6 +89,9 @@
           auto_backup_frequency: document.getElementById("sBackupFreq").value,
           auto_backup_keep: document.getElementById("sBackupKeep").value,
           custom_reminder_footer: document.getElementById("sReminderFooter").value,
+          whatsapp_template_en: document.getElementById("sWhatsappTemplateEn").value,
+          whatsapp_template_mr: document.getElementById("sWhatsappTemplateMr").value,
+          reminder_days_before_due: document.getElementById("sReminderDays").value,
         }),
       });
       closeModal("settingsModal");

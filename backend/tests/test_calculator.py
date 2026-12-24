@@ -128,3 +128,27 @@ def test_month_summary_cash_reconciliation():
     assert summary["total_available"] == 116470
     assert summary["closing_cash"] == 96470
     assert summary["paid_members"] == 2
+
+
+def test_unpaid_amounts_do_not_increase_cash_collection():
+    entries = [
+        {
+            "share": 1000,
+            "total_payable": 1050,
+            "paid_amount": 0,
+            "paid_status": "PENDING",
+        },
+        {
+            "share": 1000,
+            "total_payable": 2050,
+            "paid_amount": 500,
+            "paid_status": "PENDING",
+        },
+    ]
+
+    summary = calculate_month_summary(entries, opening_cash=10000)
+
+    assert summary["total_due"] == 3100
+    assert summary["total_collected"] == 500
+    assert summary["total_actually_paid"] == 500
+    assert summary["closing_cash"] == 10500

@@ -117,8 +117,9 @@ def calculate_month_summary(
     total_repaid = sum(int(e.get("repaid_amount") or 0) for e in entries)
     total_interest = sum(int(e.get("interest") or 0) for e in entries)
     total_fine = sum(int(e.get("fine") or 0) for e in entries)
-    total_collected = sum(int(e.get("total_payable") or 0) for e in entries)
     total_actually_paid = sum(int(e.get("paid_amount") or 0) for e in entries)
+    total_collected = total_actually_paid
+    total_due = sum(int(e.get("total_payable") or 0) for e in entries)
     total_outstanding_loans = sum(int(e.get("closing_loan_balance") or 0) for e in entries)
     paid_members = sum(1 for e in entries if e.get("paid_status") == "PAID")
     unpaid_members = len(entries) - paid_members
@@ -139,6 +140,7 @@ def calculate_month_summary(
         "total_fine": total_fine,
         "total_collected": total_collected,
         "total_actually_paid": total_actually_paid,
+        "total_due": total_due,
         "total_outstanding_loans": total_outstanding_loans,
         "opening_cash": opening_cash_int,
         "extra_adjustment": extra_int,

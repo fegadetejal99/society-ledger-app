@@ -38,6 +38,7 @@ class EntryMethods:
         closing_due: Optional[int] = None,
         remark: Optional[str] = None,
         auto_calc: bool = True,
+        actor: str = "Local operator",
     ) -> dict[str, Any]:
         settings = self.get_settings()
         rate_pct = float(settings.get("monthly_interest_rate_pct", "1.0"))
@@ -84,6 +85,10 @@ class EntryMethods:
                 else int(base["opening_loan_balance"])
             )
             new_repaid = int(repaid_amount) if repaid_amount is not None else int(base["repaid_amount"])
+            if new_open < 0:
+                raise ValueError("Outstanding loan balance cannot be negative.")
+            if new_repaid < 0 or new_repaid > new_open:
+                raise ValueError("Principal repayment cannot exceed the outstanding loan balance.")
             new_total_share = int(total_share) if total_share is not None else int(base["total_share"])
             new_status = paid_status if paid_status is not None else str(base["paid_status"])
             new_method = payment_method if payment_method is not None else str(base["payment_method"])
@@ -121,6 +126,21 @@ class EntryMethods:
 
             if paid_amount is not None:
                 new_paid = int(paid_amount)
+                if new_paid < 0:
+                    raise ValueError("Amount received cannot be negative.")
+                interest_ceiling = calculate_monthly_interest(
+                    new_open,
+                    rate_pct,
+                    interest_basis="opening",
+                    rounding=interest_rounding,
+                )
+                max_received = max(0, new_share + new_open + interest_ceiling)
+                if new_paid > max_received:
+                    raise ValueError(
+                        "Amount received cannot exceed the member share, outstanding loan, and monthly interest."
+                    )
+                if new_paid > new_total:
+                    raise ValueError("Amount received cannot exceed the current total payable.")
             elif new_status == "PAID":
                 new_paid = new_total
             else:
@@ -194,7 +214,41 @@ class EntryMethods:
                 "SELECT * FROM ledger_entries WHERE month_id = ? AND member_id = ?",
                 (month_id, member_id),
             ).fetchone()
-            return dict(row)
+            entry = dict(row)
+            if new_status == "PAID" and not entry.get("receipt_no"):
+                year = int(month_row["year"]) if month_row else 0
+                month = int(month_row["month"]) if month_row else 0
+                receipt_no = f"RCT-{year}{month:02d}-{int(entry['id']):06d}"
+                conn.execute(
+                    "UPDATE ledger_entries SET receipt_no = ? WHERE id = ?",
+                    (receipt_no, entry["id"]),
+                )
+                entry["receipt_no"] = receipt_no
+
+            audit_fields = (
+                "share", "repaid_amount", "interest", "fine", "total_payable",
+                "paid_amount", "paid_status", "payment_method", "payment_date",
+                "closing_loan_balance", "closing_credit", "closing_due", "receipt_no",
+            )
+            old_value = (
+                {key: existing[key] for key in audit_fields if key in existing.keys()}
+                if existing
+                else None
+            )
+            new_value = {key: entry[key] for key in audit_fields}
+            if old_value != new_value:
+                member = conn.execute("SELECT name FROM members WHERE id = ?", (member_id,)).fetchone()
+                self._record_audit(
+                    conn,
+                    actor,
+                    "payment",
+                    entry["id"],
+                    member["name"] if member else str(member_id),
+                    "created" if old_value is None else "updated",
+                    old_value,
+                    new_value,
+                )
+            return entry
 
     def get_month_sheet(self, month_id: int) -> Optional[dict[str, Any]]:
         with self._connect() as conn:
@@ -228,6 +282,7 @@ class EntryMethods:
                     COALESCE(e.opening_due, 0) AS opening_due,
                     COALESCE(e.closing_credit, 0) AS closing_credit,
                     COALESCE(e.closing_due, 0) AS closing_due,
+                    COALESCE(e.receipt_no, '') AS receipt_no,
                     COALESCE(e.remark, '') AS remark
                 FROM members mb
                 LEFT JOIN ledger_entries e
@@ -237,7 +292,26 @@ class EntryMethods:
                 """,
                 (month_id,),
             ).fetchall()
-            entries = [dict(r) for r in rows]
+            entries = []
+            for row in rows:
+                entry = dict(row)
+                if (
+                    entry["paid_status"] == "PAID"
+                    and not entry["receipt_no"]
+                    and entry["entry_id"] is not None
+                ):
+                    receipt_no = (
+                        f"RCT-{month['year']}{month['month']:02d}-{int(entry['entry_id']):06d}"
+                    )
+                    conn.execute(
+                        """
+                        UPDATE ledger_entries SET receipt_no = ?
+                        WHERE id = ? AND COALESCE(receipt_no, '') = ''
+                        """,
+                        (receipt_no, entry["entry_id"]),
+                    )
+                    entry["receipt_no"] = receipt_no
+                entries.append(entry)
 
             loans = conn.execute(
                 """

@@ -65,3 +65,12 @@
     function viewLoanHistory(memberId) {
       LoanScreen.openHistory(memberId, loanScreenContext());
     }
+
+    async function viewLoanSchedule(memberId) {
+      try {
+        const schedule = await api(`/api/members/${memberId}/loan-schedule`);
+        LoanScreen.openSchedule(schedule, loanScreenContext());
+      } catch (error) {
+        toast(error.message);
+      }
+    }

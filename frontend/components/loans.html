@@ -37,4 +37,16 @@
     <div class="pad" id="loanHistoryModalBody"></div>
   </div>
 </div>
+<div class="backdrop" id="loanScheduleModal" onclick="if(event.target===this) closeModal('loanScheduleModal')">
+  <div class="modal loan-history-modal" style="max-width:760px;">
+    <div class="modal-head">
+      <div>
+        <h3 id="loanScheduleTitle"></h3>
+        <div class="muted" id="loanScheduleMeta"></div>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="closeModal('loanScheduleModal')">Close</button>
+    </div>
+    <div class="pad" id="loanScheduleBody"></div>
+  </div>
+</div>
 </section>

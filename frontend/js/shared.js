@@ -160,3 +160,20 @@
       });
       renderLoansSection();
     }
+
+    function getReminderStatus(entry) {
+      if (entry.paid_status === "PAID") return { state: "PAID", daysUntilDue: null };
+      const month = currentSheet.month;
+      const settings = currentSheet.settings;
+      const lastDay = new Date(month.year, month.month, 0).getDate();
+      const dueDay = Math.min(Math.max(1, Number(settings.due_day || 20)), lastDay);
+      const due = new Date(month.year, month.month - 1, dueDay);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const daysUntilDue = Math.round((due - today) / 86400000);
+      if (daysUntilDue < 0) return { state: "OVERDUE", daysUntilDue };
+      if (daysUntilDue <= Number(settings.reminder_days_before_due || 0)) {
+        return { state: "UPCOMING", daysUntilDue };
+      }
+      return { state: "NOT_DUE", daysUntilDue };
+    }

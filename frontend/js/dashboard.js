@@ -35,7 +35,7 @@
       document.getElementById("collectionCardTitle").textContent = t("collectionTitle");
       document.getElementById("loansCardTitle").textContent = t("loansTitle");
 
-      document.getElementById("rolloverBtn").classList.toggle("hidden", readOnly());
+      document.getElementById("rolloverBtn").classList.toggle("hidden", readOnly() || m.status === "CLOSED");
       document.getElementById("editCashBtn").classList.toggle("hidden", readOnly());
       document.getElementById("railEditCashBtn").classList.toggle("hidden", readOnly());
       document.getElementById("addLoanBtn").classList.toggle("hidden", readOnly());
@@ -88,6 +88,16 @@
       loadLoanHistory();
 
       const extraNote = m.extra_note ? ` <span class="muted">(${esc(m.extra_note)})</span>` : "";
+      const isReconciled = m.actual_closing_cash != null && m.actual_closing_bank != null;
+      const actualTotal = isReconciled ? Number(m.actual_closing_cash) + Number(m.actual_closing_bank) : 0;
+      const variance = actualTotal - Number(sum.closing_cash);
+      const reconciliationHtml = isReconciled
+        ? `<div class="summary-row"><span>${t("actualCash")}</span><span>${fmt(m.actual_closing_cash)}</span></div>
+           <div class="summary-row"><span>${t("actualBank")}</span><span>${fmt(m.actual_closing_bank)}</span></div>
+           <div class="summary-row"><span>${t("variance")}</span><span class="${variance === 0 ? "" : "due-txt"}">${fmt(variance)}</span></div>
+           ${m.reconciliation_note ? `<div class="muted" style="margin-top:8px;">${esc(m.reconciliation_note)}</div>` : ""}
+           <div class="muted" style="margin-top:6px;">${m.status === "CLOSED" ? t("monthClosed") : t("reconciled")}</div>`
+        : `<div class="muted" style="margin-top:8px;">${t("notReconciled")}</div>`;
       const cashHtml = `
         <div class="summary-row"><span>${t("openCash")}</span><span>${fmt(sum.opening_cash)}</span></div>
         <div class="summary-row"><span>${t("plusCollection")}</span><span>${fmt(sum.total_collected)}</span></div>
@@ -95,6 +105,7 @@
         <div class="summary-row"><span>${t("eqAvailable")}</span><span><strong>${fmt(sum.total_available)}</strong></span></div>
         <div class="summary-row"><span>${t("minusLoans")}</span><span>${fmt(sum.loans_disbursed)}</span></div>
         <div class="summary-row total"><span>${t("closingBalance")}</span><span>${fmt(sum.closing_cash)}</span></div>
+        ${reconciliationHtml}
       `;
       document.getElementById("cashSummaryBody").innerHTML = cashHtml;
       document.getElementById("railCashBody").innerHTML = cashHtml;
@@ -116,7 +127,7 @@
           + (!readOnly() ? `<button class="btn-ghost btn-sm" style="width:100%;margin-top:12px;" onclick="openAddLoanModal()">${t("addLoan")}</button>` : "");
       document.getElementById("railLoansBody").innerHTML = railLoansHtml;
 
-      const totCol = Math.max(1, Number(sum.total_collected || 0));
+      const totCol = Math.max(1, Number(sum.total_due || 0));
       const barPct = (v) => Math.max(0, Math.min(100, Math.round((Number(v || 0) / totCol) * 100)));
       document.getElementById("collectionBreakdownBody").innerHTML = `
         <div class="bar-row">
@@ -135,6 +146,7 @@
           <div class="bar-row-head"><span>${t("lateFines")} (${s.currency}${s.fine_per_day}/day)</span><strong>${fmt(sum.total_fine)}</strong></div>
           <div class="bar-track"><div class="bar-fill" style="width:${barPct(sum.total_fine)}%;background:#d97706;"></div></div>
         </div>
+        <div class="summary-row"><span>${t("totalDue")}</span><span>${fmt(sum.total_due)}</span></div>
         <div class="summary-row total" style="margin-top:14px;"><span>${t("totalCollected")}</span><span>${fmt(sum.total_collected)}</span></div>
       `;
 

@@ -130,6 +130,7 @@
         padding-top: 4px;
       }
       .member-row-actions .member-remind-btn { width: 36px; height: 36px; min-height: 36px; }
+      .member-row-actions .member-action-icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
       .responsive-cards .cell-actions .btn-sm { min-height: 36px; }
       .responsive-cards .tag { padding: 5px 12px; }
       .summary-row { gap: 10px; font-size: 13.5px; }

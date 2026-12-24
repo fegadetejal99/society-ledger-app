@@ -6,6 +6,7 @@
       document.getElementById("menuBtn").textContent = t("menu");
       document.getElementById("menuWhatsappBtn").textContent = t("menuWhatsapp");
       document.getElementById("menuMembersBtn").textContent = t("menuMembers");
+      document.getElementById("auditMenuBtn").textContent = t("auditHistory");
       document.getElementById("menuNewMonthBtn").textContent = t("menuNewMonth");
       document.getElementById("menuBackupsBtn").textContent = t("menuBackups");
       document.getElementById("menuSettingsBtn").textContent = t("menuSettings");
@@ -46,6 +47,8 @@
       statusSel.options[0].textContent = t("all");
       statusSel.options[1].textContent = t("paid");
       statusSel.options[2].textContent = t("pending");
+      statusSel.options[3].textContent = t("dueSoon");
+      statusSel.options[4].textContent = t("overdue");
 
       document.querySelector('[data-loan-filter="ALL"]').textContent = t("all");
       document.querySelector('[data-loan-filter="REQUESTED"]').textContent = t("pending");

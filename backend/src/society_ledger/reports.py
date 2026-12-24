@@ -78,6 +78,15 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
     )
 
     extra_note = f" ({_html_escape(m['extra_note'])})" if m.get("extra_note") else ""
+    actual_balance_line = ""
+    if m.get("actual_closing_cash") is not None and m.get("actual_closing_bank") is not None:
+        actual_total = int(m["actual_closing_cash"]) + int(m["actual_closing_bank"])
+        variance = actual_total - int(summary["closing_cash"])
+        actual_balance_line = (
+            f"<div class='rrow'><span>Actual cash + bank</span><span>{money(actual_total)}</span></div>"
+            f"<div class='rrow'><span>Difference vs ledger</span><span>{money(variance)}</span></div>"
+            f"<div class='rrow'><span>Reconciliation note</span><span>{_html_escape(m.get('reconciliation_note') or '—')}</span></div>"
+        )
     auto_print_js = "window.addEventListener('load', () => setTimeout(() => window.print(), 250));" if auto_print else ""
 
     return f"""<!DOCTYPE html>
@@ -209,7 +218,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
           <td>{money(summary['total_outstanding_loans'])}</td>
           <td>{money(summary['total_interest'])}</td>
           <td>{money(summary['total_fine'])}</td>
-          <td>{money(summary['total_collected'])}</td>
+          <td>{money(summary['total_due'])}</td>
           <td>—</td>
           <td style="text-align:center;">{summary['paid_members']}/{summary['member_count']}</td>
           <td></td>
@@ -227,6 +236,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
         <div class="rrow"><span>= Total Available</span><span><strong>{money(summary['total_available'])}</strong></span></div>
         <div class="rrow"><span>− Loans Disbursed</span><span>{money(summary['loans_disbursed'])}</span></div>
         <div class="rrow final"><span>= Closing Cash Balance</span><span>{money(summary['closing_cash'])}</span></div>
+        {actual_balance_line}
       </div>
       {loans_section}
     </div>
@@ -253,6 +263,70 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
   </script>
 </body>
 </html>"""
+
+
+def build_member_statement_html(
+    history: dict[str, Any],
+    settings: dict[str, Any],
+    period_label: str = "All available months",
+    auto_print: bool = False,
+) -> str:
+    """Render a printable member statement with contribution and loan history."""
+    member = history["member"]
+    currency = settings.get("currency", "₹")
+    society = settings.get("society_name", "Community Savings Society")
+
+    def money(value: Any) -> str:
+        return f"{currency}{int(value or 0):,}"
+
+    rows = []
+    for entry in history["entries"]:
+        rows.append(
+            "<tr>"
+            f"<td>{MONTH_NAMES_EN[entry['month']]} {entry['year']}</td>"
+            f"<td class='right'>{money(entry['share'])}</td>"
+            f"<td class='right'>{money(entry['repaid_amount'])}</td>"
+            f"<td class='right'>{money(entry['interest'])}</td>"
+            f"<td class='right'>{money(entry['fine'])}</td>"
+            f"<td class='right'>{money(entry['total_payable'])}</td>"
+            f"<td class='right'>{money(entry['paid_amount'])}</td>"
+            f"<td>{_html_escape(entry['paid_status'])}</td>"
+            f"<td>{_html_escape(entry.get('receipt_no') or '—')}</td>"
+            "</tr>"
+        )
+    loan_rows = "".join(
+        "<tr>"
+        f"<td>{MONTH_NAMES_EN[loan['month']]} {loan['year']}</td>"
+        f"<td>{_html_escape(loan['purpose'] or '—')}</td>"
+        f"<td class='right'>{money(loan['amount'])}</td>"
+        f"<td>{_html_escape(loan['status'])}</td>"
+        "</tr>"
+        for loan in history["loans"]
+    )
+    entry_totals = {
+        key: sum(int(entry.get(key) or 0) for entry in history["entries"])
+        for key in ("share", "repaid_amount", "interest", "fine", "total_payable", "paid_amount")
+    }
+    ending_balance = int(history["entries"][0]["closing_loan_balance"]) if history["entries"] else 0
+    print_script = "window.addEventListener('load', () => setTimeout(() => window.print(), 250));" if auto_print else ""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{_html_escape(society)} — {_html_escape(member['name'])} statement</title>
+<style>
+@page{{size:A4 portrait;margin:12mm}}body{{font:13px system-ui,sans-serif;color:#0f172a;max-width:980px;margin:24px auto;padding:16px}}
+h1{{margin-bottom:4px}}.muted{{color:#64748b}}.toolbar{{display:flex;gap:8px;margin:16px 0}}button{{padding:8px 12px}}table{{width:100%;border-collapse:collapse;margin:12px 0 24px}}th,td{{border:1px solid #cbd5e1;padding:7px;text-align:left}}th{{background:#f1f5f9}}.right{{text-align:right}}.totals{{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0}}.totals span{{font-weight:600}}@media print{{body{{margin:0;padding:0}}.toolbar{{display:none}}}}
+</style></head><body>
+<h1>{_html_escape(society)}</h1><div class="muted">Member statement · {_html_escape(period_label)}</div>
+<h2>{int(member['sr_no'])}. {_html_escape(member['name'])}</h2>
+<div>Phone: {_html_escape(member.get('phone') or '—')} · Current loan balance: <strong>{money(ending_balance)}</strong></div>
+<div class="toolbar"><button onclick="window.print()">Print / Save PDF</button></div>
+<h3>Monthly contributions and repayments</h3>
+<table><thead><tr><th>Month</th><th>Share</th><th>Principal repaid</th><th>Interest</th><th>Fine</th><th>Total payable</th><th>Received</th><th>Status</th><th>Receipt</th></tr></thead>
+<tbody>{''.join(rows) or '<tr><td colspan="9">No ledger entries for this period.</td></tr>'}</tbody></table>
+<div class="totals"><span>Shares: {money(entry_totals['share'])}</span><span>Interest: {money(entry_totals['interest'])}</span><span>Fines: {money(entry_totals['fine'])}</span><span>Received: {money(entry_totals['paid_amount'])}</span></div>
+<h3>Loans</h3><table><thead><tr><th>Month</th><th>Purpose</th><th>Amount</th><th>Status</th></tr></thead>
+<tbody>{loan_rows or '<tr><td colspan="4">No loans recorded for this period.</td></tr>'}</tbody></table>
+<script>{print_script}</script></body></html>"""
 
 def build_all_reports_html(db: SocietyDB, auto_print: bool = False) -> str:
     """Render all months (current + back-dated) as one multi-page A4 printable/shareable report."""
