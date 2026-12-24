@@ -15,9 +15,7 @@
         document.getElementById("auditModalTitle").textContent = t("auditHistory");
         document.getElementById("auditHistoryBody").innerHTML = events.length
           ? `<div class="table-scroll"><table data-sortable data-sort-key="audit-history"><thead><tr><th data-sort-type="date" tabindex="0">${t("auditWhen")}</th><th data-sort-type="text" tabindex="0">${t("auditActor")}</th><th data-sort-type="text" tabindex="0">${t("auditAction")}</th><th data-sort-type="text" tabindex="0">Record</th><th>Details</th></tr></thead><tbody>${events.map((event) => {
-            const before = event.old_value ? esc(JSON.stringify(event.old_value, null, 2)) : "—";
-            const after = event.new_value ? esc(JSON.stringify(event.new_value, null, 2)) : "—";
-            return `<tr><td data-sort-value="${esc(event.created_at)}">${esc(new Date(event.created_at).toLocaleString())}</td><td data-sort-value="${esc(event.actor)}">${esc(event.actor)}</td><td data-sort-value="${esc(`${event.action} ${event.entity_type}`)}">${esc(event.action)} ${esc(event.entity_type)}</td><td data-sort-value="${esc(event.entity_label)}">${esc(event.entity_label)}</td><td><details><summary>${t("before")} / ${t("after")}</summary><pre>${t("before")}: ${before}\n${t("after")}: ${after}</pre></details></td></tr>`;
+            return `<tr><td data-sort-value="${esc(event.created_at)}">${esc(new Date(event.created_at).toLocaleString())}</td><td data-sort-value="${esc(event.actor)}">${esc(event.actor)}</td><td data-sort-value="${esc(`${event.action} ${event.entity_type}`)}">${esc(event.action)} ${esc(event.entity_type)}</td><td data-sort-value="${esc(event.entity_label)}">${esc(event.entity_label)}</td><td><details><summary>${t("auditViewChanges")}</summary>${auditChangesMarkup(event)}</details></td></tr>`;
           }).join("")}</tbody></table></div>`
           : `<div class="muted">${t("noAuditEvents")}</div>`;
         restoreTableSort(document.querySelector("#auditHistoryBody table[data-sort-key='audit-history']"));
@@ -25,6 +23,90 @@
       } catch (error) {
         toast(error.message);
       }
+    }
+
+    const auditFieldLabels = {
+      share: "shareLbl",
+      repaid_amount: "repaidLbl",
+      interest: "intLbl",
+      fine: "fineLbl",
+      total_payable: "thTotal",
+      paid_amount: "auditAmountPaid",
+      paid_status: "thStatus",
+      payment_method: "auditPaymentMethod",
+      payment_date: "auditPaymentDate",
+      closing_loan_balance: "thLoanBal",
+      closing_credit: "auditCredit",
+      closing_due: "auditDue",
+      receipt_no: "auditReceiptNumber",
+      amount: "thAmount",
+      term_months: "thTerm",
+      purpose: "thPurpose",
+      status: "thStatus",
+      approvals_count: "auditApprovals",
+      disbursed_at: "auditDisbursedAt",
+    };
+    const auditAmountFields = new Set([
+      "share", "repaid_amount", "interest", "fine", "total_payable", "paid_amount",
+      "closing_loan_balance", "closing_credit", "closing_due", "amount",
+    ]);
+
+    function auditFieldLabel(field) {
+      const labelKey = auditFieldLabels[field];
+      if (labelKey) return t(labelKey);
+      return field.replace(/_/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+    }
+
+    function auditFieldValue(field, value) {
+      if (value == null || value === "") return "—";
+      if (auditAmountFields.has(field)) return fmt(value);
+      if (field === "paid_status") {
+        return value === "PAID" ? t("paid") : t("pending");
+      }
+      if (field === "status") {
+        const statusLabels = {
+          ACTIVE: t("activeLoan"),
+          APPROVED: t("disbursed"),
+          CLOSED: t("closedLoan"),
+          DISBURSED: t("disbursed"),
+          LEGACY: t("previousLoan"),
+          PENDING: t("pendingApproval"),
+          REQUESTED: t("pendingApproval"),
+        };
+        if (statusLabels[value]) return statusLabels[value];
+      }
+      if (field === "payment_date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        const [year, month, day] = value.split("-").map(Number);
+        return new Date(year, month - 1, day).toLocaleDateString();
+      }
+      if (field === "disbursed_at" && !Number.isNaN(Date.parse(value))) {
+        return new Date(value).toLocaleString();
+      }
+      return String(value).replace(/_/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+    }
+
+    function auditChangesMarkup(event) {
+      if (event.entity_type === "month_rollover" && event.action === "undone") {
+        return `<p class="audit-change-note">${esc(t("auditRolloverUndoDescription"))}</p>`;
+      }
+
+      const previous = event.old_value || {};
+      const next = event.new_value || {};
+      const fields = [...new Set([...Object.keys(previous), ...Object.keys(next)])]
+        .filter((field) => previous[field] !== next[field]);
+      if (!fields.length) return `<p class="muted">${esc(t("auditNoChanges"))}</p>`;
+
+      const changes = fields.map((field) => {
+        const label = esc(auditFieldLabel(field));
+        if (event.action === "created") {
+          return `<li><strong>${label}</strong><span>${esc(auditFieldValue(field, next[field]))}</span></li>`;
+        }
+        if (event.action === "deleted") {
+          return `<li><strong>${label}</strong><span>${esc(auditFieldValue(field, previous[field]))} · ${esc(t("auditRemoved"))}</span></li>`;
+        }
+        return `<li><strong>${label}</strong><span>${esc(auditFieldValue(field, previous[field]))} → ${esc(auditFieldValue(field, next[field]))}</span></li>`;
+      }).join("");
+      return `<ul class="audit-change-list">${changes}</ul>`;
     }
 
     async function createBackup() {

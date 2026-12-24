@@ -29,7 +29,8 @@
         ? `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/mo (${s.interest_basis}) · Fine ${s.currency}${s.fine_per_day}/day after day ${s.due_day}`
         : `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/महिना (${s.interest_basis === "closing" ? "अखेरची बाकी" : "मागील बाकी"}) · दंड ${s.currency}${s.fine_per_day}/दिवस (तारीख ${s.due_day} नंतर)`;
       document.getElementById("mainTabMembers").textContent = `${t("tabMembers")} (${sum.member_count})`;
-      document.getElementById("mainTabLoans").textContent = `${t("tabLoans")} (${currentSheet.loans.length})`;
+      document.getElementById("mainTabLoans").textContent =
+        t("loansTabCount").replace("{c}", currentSheet.loans.length);
       document.getElementById("mainTabCash").textContent = t("tabCash");
       document.getElementById("cashCardTitle").textContent = t("cashTitle");
       document.getElementById("collectionCardTitle").textContent = t("collectionTitle");

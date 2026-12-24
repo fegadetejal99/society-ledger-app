@@ -90,7 +90,6 @@ class EntryMethods:
             if new_repaid < 0 or new_repaid > new_open:
                 raise ValueError("Principal repayment cannot exceed the outstanding loan balance.")
             new_total_share = int(total_share) if total_share is not None else int(base["total_share"])
-            new_status = paid_status if paid_status is not None else str(base["paid_status"])
             new_method = payment_method if payment_method is not None else str(base["payment_method"])
             new_pay_date = payment_date if payment_date is not None else str(base.get("payment_date") or "")
             new_open_credit = int(opening_credit) if opening_credit is not None else int(base.get("opening_credit") or 0)
@@ -141,10 +140,12 @@ class EntryMethods:
                     )
                 if new_paid > new_total:
                     raise ValueError("Amount received cannot exceed the current total payable.")
-            elif new_status == "PAID":
-                new_paid = new_total
             else:
-                new_paid = int(base["paid_amount"]) if new_status != "PENDING" else 0
+                new_paid = int(base["paid_amount"])
+
+            new_status = "PAID" if new_paid > 0 and new_paid >= new_total else "PENDING"
+            if paid_status == "PAID" and new_status != "PAID":
+                raise ValueError("Record the full amount due before marking the entry as paid.")
 
             # Compute carry-forward credit/due if explicitly passed OR paid_amount differs from total
             if closing_credit is not None or closing_due is not None:
