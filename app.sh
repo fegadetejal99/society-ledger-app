@@ -8,6 +8,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="${ROOT_DIR}/.run"
 BACKEND_PORT="${BACKEND_PORT:-8080}"
 FRONTEND_PORT="${FRONTEND_PORT:-3000}"
+HOST="${HOST:-127.0.0.1}"
 DB_PATH="${DB_PATH:-${ROOT_DIR}/data/society.db}"
 BACKEND_PID="${RUN_DIR}/backend.pid"
 FRONTEND_PID="${RUN_DIR}/frontend.pid"
@@ -88,13 +89,13 @@ start_all() {
       cd "${ROOT_DIR}/backend"
       PYTHONPATH="${ROOT_DIR}/backend/src" nohup python3 -m society_ledger \
         --db "${DB_PATH}" \
-        --host 127.0.0.1 \
+        --host "${HOST}" \
         --port "${BACKEND_PORT}" \
         --no-sample-data \
         > "${RUN_DIR}/backend.log" 2>&1 &
       echo $! > "${BACKEND_PID}"
     )
-    echo "Started backend API (PID $(cat "${BACKEND_PID}")) -> http://127.0.0.1:${BACKEND_PORT}"
+    echo "Started backend API (PID $(cat "${BACKEND_PID}")) -> http://${HOST}:${BACKEND_PORT}"
   fi
 
   if is_running "${FRONTEND_PID}"; then
@@ -102,7 +103,7 @@ start_all() {
   else
     (
       cd "${ROOT_DIR}/frontend"
-      nohup python3 - "${FRONTEND_PORT}" <<'PY' > "${RUN_DIR}/frontend.log" 2>&1 &
+      nohup python3 - "${HOST}" "${FRONTEND_PORT}" <<'PY' > "${RUN_DIR}/frontend.log" 2>&1 &
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -113,12 +114,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
-port = int(sys.argv[1])
-ThreadingHTTPServer(("127.0.0.1", port), NoCacheHandler).serve_forever()
+host = sys.argv[1]
+port = int(sys.argv[2])
+ThreadingHTTPServer((host, port), NoCacheHandler).serve_forever()
 PY
       echo $! > "${FRONTEND_PID}"
     )
-    echo "Started frontend UI (PID $(cat "${FRONTEND_PID}")) -> http://127.0.0.1:${FRONTEND_PORT}"
+    echo "Started frontend UI (PID $(cat "${FRONTEND_PID}")) -> http://${HOST}:${FRONTEND_PORT}"
   fi
 
   echo ""
