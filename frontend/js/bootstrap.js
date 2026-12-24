@@ -1,5 +1,5 @@
 async function fetchComponent(path) {
-  const response = await fetch(path);
+  const response = await fetch(path, { cache: "no-store" });
   if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`);
   return response.text();
 }
@@ -23,7 +23,5 @@ async function boot() {
 
 boot().catch((error) => {
   console.error("Application startup failed", error);
-  const appRoot = document.getElementById("app-root");
-  if (document.getElementById("toast")) toast(error.message || String(error));
-  else appRoot.textContent = error.message || String(error);
+  showFatalErrorScreen();
 });

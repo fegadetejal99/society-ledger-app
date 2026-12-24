@@ -15,10 +15,24 @@
       setTimeout(() => el.classList.remove("show"), 2200);
     }
 
+    function showFatalErrorScreen() {
+      const screen = document.getElementById("appErrorScreen");
+      if (!screen) return;
+      screen.classList.remove("hidden");
+      screen.setAttribute("aria-hidden", "false");
+      document.body.classList.add("app-error-active");
+    }
+
     async function api(url, opts = {}) {
       const headers = { "Content-Type": "application/json", "X-Society-Id": activeSocietyId, ...(opts.headers || {}) };
       if (treasurerToken) headers["X-Treasurer-Token"] = treasurerToken;
-      const res = await fetch(`${API_BASE}${url}`, { ...opts, headers });
+      let res;
+      try {
+        res = await fetch(`${API_BASE}${url}`, { ...opts, headers });
+      } catch (error) {
+        showFatalErrorScreen();
+        throw error;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed");
       return data;

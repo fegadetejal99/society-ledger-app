@@ -15,6 +15,14 @@
 </head>
 <body>
   <div id="app-root"><span role="status">Loading society ledger…</span></div>
+  <main id="appErrorScreen" class="app-error-screen hidden" role="alert" aria-live="assertive" aria-hidden="true">
+    <section class="app-error-card">
+      <div class="app-error-icon" aria-hidden="true">!</div>
+      <h1>Something went wrong</h1>
+      <p>The app could not connect to its service. Check that the backend is running, then try again.</p>
+      <button class="btn-primary" type="button" onclick="window.location.reload()">Reload app</button>
+    </section>
+  </main>
   <script src="config.js"></script>
   <script src="js/loan-screen.js"></script>
   <script src="js/state.js"></script>

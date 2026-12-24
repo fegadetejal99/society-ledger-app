@@ -18,6 +18,7 @@
             <button onclick="openWhatsappModal()" id="menuWhatsappBtn">WhatsApp Messages</button>
             <button onclick="openMembersModal()" id="menuMembersBtn">Members Directory</button>
             <button onclick="openAuditHistory()" id="auditMenuBtn">Audit History</button>
+            <button onclick="openNewSocietyModal()" id="menuNewSocietyBtn">+ New Society</button>
             <button onclick="openNewMonthModal()" id="menuNewMonthBtn">+ New Month</button>
             <button onclick="openBackupsModal()" id="menuBackupsBtn">Backups &amp; Restore</button>
             <button onclick="openSettings()" id="menuSettingsBtn">Settings</button>
@@ -36,22 +37,194 @@
       <button class="btn-primary btn-sm" onclick="openLockModal()">Unlock</button>
     </div>
 
-    <!-- Full-Width 4 KPI Summary Strip -->
-    <section class="stats" id="statsRow"></section>
+    <!-- Interactive No-Society Popup Modal + 3-Step Setup Wizard (shown when no society exists) -->
+    <div id="emptySocietyView" class="backdrop onboarding-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeNoticeTitle">
+      <div class="modal onboarding-modal">
+        <!-- Stage 0: Crisp Notice Popup -->
+        <div id="welcomePane0" class="welcome-notice">
+          <div class="welcome-notice-top">
+            <div class="onboarding-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 11h6"/><path d="M9 15h6"/></svg>
+            </div>
+            <button type="button" class="chip-btn" onclick="toggleLang()" id="welcomeLangBtn">मराठी</button>
+          </div>
+          <h2 id="welcomeNoticeTitle">No society exists yet</h2>
+          <p class="muted" id="welcomeNoticeBody">There is no society in the database right now. Create a society to start using this application.</p>
+          <div class="welcome-notice-actions">
+            <button type="button" class="btn-primary onboarding-submit" onclick="goWelcomeStep(1)" id="wStartWizardBtn">Create Society →</button>
+          </div>
+        </div>
 
-    <!-- Full-Width Workspace Navigation & Live Rules Strip -->
-    <div class="workspace-bar">
-      <div class="tab-bar" role="tablist" aria-label="Main views">
-        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tabPanelMembers" tabindex="0" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelLoans" tabindex="-1" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelCash" tabindex="-1" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
+        <!-- Wizard Header (shown for Steps 1-3) -->
+        <div id="welcomeWizardChrome" class="hidden">
+          <div class="onboarding-head">
+            <div class="onboarding-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 11h6"/><path d="M9 15h6"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <h2 id="welcomeTitle" style="margin:0;">Set up your first society</h2>
+              <p class="muted" id="welcomeSubtitle">Follow 3 quick steps to start tracking shares, loans, and cash.</p>
+            </div>
+            <button type="button" class="chip-btn" onclick="toggleLang()" id="welcomeLangBtnWizard">मराठी</button>
+          </div>
+
+          <ol class="wizard-steps" aria-label="Setup steps">
+            <li class="wizard-step active" data-wstep="1" onclick="goWelcomeStep(1)">
+              <span class="wizard-num">1</span>
+              <span id="wStep1Label">Society</span>
+            </li>
+            <li class="wizard-step" data-wstep="2" onclick="goWelcomeStep(2)">
+              <span class="wizard-num">2</span>
+              <span id="wStep2Label">Members</span>
+            </li>
+            <li class="wizard-step" data-wstep="3" onclick="goWelcomeStep(3)">
+              <span class="wizard-num">3</span>
+              <span id="wStep3Label">Configuration</span>
+            </li>
+          </ol>
+        </div>
+
+        <div id="welcomeError" class="onboarding-error hidden" role="alert"></div>
+
+        <!-- STEP 1: Society Details -->
+        <div id="welcomePane1" class="wizard-pane hidden">
+          <div class="form-grid">
+            <label class="field">
+              <span id="wLabelName">Society Name *</span>
+              <input id="wName" placeholder="e.g. Green Park Savings Group" oninput="updateWelcomePreview()" autocomplete="organization" />
+            </label>
+            <label class="field">
+              <span id="wLabelLocal">Local-Language Name (optional)</span>
+              <input id="wNameLocal" placeholder="e.g. ग्रीन पार्क बचत गट" oninput="updateWelcomePreview()" />
+            </label>
+            <div class="field full">
+              <span id="wLabelCurrency">Currency</span>
+              <div class="currency-chips" role="group" aria-label="Currency presets">
+                <button type="button" class="chip-preset active" data-cur="₹" onclick="selectWelcomeCurrency('₹')">₹ INR</button>
+                <button type="button" class="chip-preset" data-cur="$" onclick="selectWelcomeCurrency('$')">$ USD</button>
+                <button type="button" class="chip-preset" data-cur="€" onclick="selectWelcomeCurrency('€')">€ EUR</button>
+                <button type="button" class="chip-preset" data-cur="£" onclick="selectWelcomeCurrency('£')">£ GBP</button>
+                <input id="wCurrency" value="₹" maxlength="4" aria-label="Custom currency symbol" class="currency-input" oninput="syncWelcomeCurrencyChip(); updateWelcomePreview()" />
+              </div>
+            </div>
+            <label class="field">
+              <span id="wLabelMonth">Starting Month</span>
+              <select id="wMonth" onchange="updateWelcomePreview()"></select>
+            </label>
+            <label class="field">
+              <span id="wLabelYear">Starting Year</span>
+              <input id="wYear" type="number" min="2000" max="2100" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field full">
+              <span id="wLabelCash">Opening Cash Balance</span>
+              <input id="wCash" type="number" value="0" oninput="updateWelcomePreview()" />
+            </label>
+          </div>
+          <div class="wizard-foot spread">
+            <button type="button" class="btn-ghost" onclick="goWelcomeStep(0)" id="wBackToNoticeBtn">← Back</button>
+            <button type="button" class="btn-primary onboarding-submit" onclick="goWelcomeStep(2)" id="wNextToMembersBtn">Next: Add Members →</button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Add Members (Convenient & Optional) -->
+        <div id="welcomePane2" class="wizard-pane hidden">
+          <p class="muted wizard-hint" id="wMembersHint">Add members now or skip and add them later from Members Directory.</p>
+          <div class="wizard-add-row">
+            <input id="wmName" placeholder="Full name *" onkeydown="if(event.key==='Enter'){event.preventDefault(); addWizardMember();}" />
+            <input id="wmPhone" type="tel" autocomplete="tel" placeholder="Mobile number (optional)" onkeydown="if(event.key==='Enter'){event.preventDefault(); addWizardMember();}" />
+            <button type="button" class="btn-primary" onclick="addWizardMember()" id="wmAddBtn">+ Add</button>
+          </div>
+
+          <details class="wizard-bulk">
+            <summary id="wBulkToggle">Paste multiple members at once (optional)</summary>
+            <textarea id="wmBulkText" rows="4" placeholder="Member One, 9876543210&#10;Member Two, 9123456780&#10;Member Three"></textarea>
+            <button type="button" class="btn-ghost btn-sm" onclick="addWizardBulkMembers()" id="wmBulkAddBtn">Add All Lines</button>
+          </details>
+
+          <div id="wmMemberList" class="wizard-member-list"></div>
+
+          <div class="wizard-foot spread">
+            <button type="button" class="btn-ghost" onclick="goWelcomeStep(1)" id="wBackToStep1Btn">← Back</button>
+            <div class="wizard-foot-right">
+              <button type="button" class="btn-link" onclick="skipWizardMembers()" id="wSkipMembersBtn">Skip for now</button>
+              <button type="button" class="btn-primary" onclick="goWelcomeStep(3)" id="wNextToConfigBtn">Next: Configuration →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: Configuration (Optional — Smart Defaults Pre-filled) -->
+        <div id="welcomePane3" class="wizard-pane hidden">
+          <div id="welcomePreview" class="onboarding-preview"></div>
+          <div class="form-grid">
+            <label class="field">
+              <span id="wLabelShare">Monthly Share</span>
+              <input id="wShare" type="number" min="0" value="1000" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field">
+              <span id="wLabelRate">Interest % / Month</span>
+              <input id="wRate" type="number" min="0" step="0.1" value="1.0" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field">
+              <span id="wLabelFine">Late Fine / Day</span>
+              <input id="wFine" type="number" min="0" value="10" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field">
+              <span id="wLabelDueDay">Due Day of Month</span>
+              <input id="wDueDay" type="number" min="1" max="31" value="20" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field">
+              <span id="wLabelMaxMembers">Max Members (0 = unlimited)</span>
+              <input id="wMaxMembers" type="number" min="0" value="30" oninput="updateWelcomePreview()" />
+            </label>
+            <label class="field">
+              <span id="wLabelBackupFreq">Auto-Backup Frequency</span>
+              <select id="wBackupFreq">
+                <option value="off">Off (manual only)</option>
+                <option value="daily" selected>Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </label>
+            <label class="field full">
+              <span id="wLabelFooter">Reminder Footer (optional)</span>
+              <input id="wReminderFooter" placeholder="Please submit your payment before the due date." />
+            </label>
+          </div>
+          <div class="wizard-foot spread">
+            <button type="button" class="btn-ghost" onclick="goWelcomeStep(2)" id="wBackToStep2Btn">← Back</button>
+            <button type="button" class="btn-primary onboarding-submit" onclick="createSocietyFromWelcome()" id="welcomeCreateBtn">Create Society &amp; Finish</button>
+          </div>
+        </div>
       </div>
-      <div class="workspace-meta" id="workspaceMeta"></div>
     </div>
 
-    <div id="membersPanelMount"></div>
-    <div id="loansPanelMount"></div>
-    <div id="cashPanelMount"></div>
+    <!-- Interactive First-Month Prompt (shown when society has 0 months) -->
+    <section id="emptyMonthView" class="onboarding-wrap hidden">
+      <div class="onboarding-card onboarding-compact">
+        <h2 id="emptyMonthTitle">No months recorded yet</h2>
+        <p class="muted" id="emptyMonthSubtitle">Start your first accounting month to begin tracking member shares, loans, and cash.</p>
+        <button type="button" class="btn-primary" onclick="openNewMonthModal()" id="emptyMonthBtn">+ Create First Month</button>
+      </div>
+    </section>
+
+    <div id="dashboardContent">
+      <!-- Full-Width 4 KPI Summary Strip -->
+      <section class="stats" id="statsRow"></section>
+
+      <!-- Full-Width Workspace Navigation & Live Rules Strip -->
+      <div class="workspace-bar">
+        <div class="tab-bar" role="tablist" aria-label="Main views">
+          <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tabPanelMembers" tabindex="0" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelLoans" tabindex="-1" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tabPanelCash" tabindex="-1" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
+        </div>
+        <div class="workspace-meta" id="workspaceMeta"></div>
+      </div>
+
+      <div id="membersPanelMount"></div>
+      <div id="loansPanelMount"></div>
+      <div id="cashPanelMount"></div>
+    </div>
   </main>
   <div id="modalMount"></div>
   <div class="toast" id="toast"></div>
