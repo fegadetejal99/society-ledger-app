@@ -132,6 +132,12 @@
             <button type="button" class="btn-primary" onclick="addWizardMember()" id="wmAddBtn">+ Add</button>
           </div>
 
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <input type="file" id="wmImportFile" accept=".xlsx,.csv" class="hidden" onchange="importWizardMembersFile(this)" />
+            <button type="button" class="btn-ghost btn-sm" onclick="document.getElementById('wmImportFile').click()" id="wmImportBtn">Import Excel (.xlsx) / CSV</button>
+            <span class="muted" id="wmImportHint">Columns: Name, Phone (header optional)</span>
+          </div>
+
           <details class="wizard-bulk">
             <summary id="wBulkToggle">Paste multiple members at once (optional)</summary>
             <textarea id="wmBulkText" rows="4" placeholder="Member One, 9876543210&#10;Member Two, 9123456780&#10;Member Three"></textarea>

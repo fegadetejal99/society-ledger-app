@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import secrets
 import sqlite3
 from urllib.parse import unquote
+
+from society_ledger.spreadsheet import parse_members_spreadsheet
 
 
 class PostRoutes:
@@ -12,6 +15,20 @@ class PostRoutes:
         parts = self._route_parts()
         try:
             body = self._read_json()
+
+            if parts == ["api", "import", "parse"]:
+                filename = str(body.get("filename", "")).strip()
+                encoded = str(body.get("content_base64", "")).strip()
+                if not filename or not encoded:
+                    self._send_json(400, {"error": "File name and content are required."})
+                    return
+                if len(encoded) > 8_000_000:
+                    self._send_json(400, {"error": "File is too large (max ~5 MB)."})
+                    return
+                raw_bytes = base64.b64decode(encoded)
+                parsed = parse_members_spreadsheet(filename, raw_bytes)
+                self._send_json(200, parsed)
+                return
 
             # Multi-society creation lives outside any single society scope
             if parts == ["api", "societies"]:

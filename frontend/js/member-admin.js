@@ -42,8 +42,12 @@
                 if (m.closing_credit) sub.push(`<span class="credit-txt">${fmt(m.closing_credit)} credit</span>`);
                 if (m.closing_due) sub.push(`<span class="due-txt">${fmt(m.closing_due)} due</span>`);
                 const actions = readOnly()
-                  ? `<button class="btn-ghost btn-sm" onclick="closeModal('membersModal');showHistory(${m.id})">${t("view")}</button>`
+                  ? `<div class="member-dir-actions">
+                       <button class="btn-ghost btn-sm" onclick="openMemberPassbook(${m.id})">Passbook</button>
+                       <button class="btn-ghost btn-sm" onclick="closeModal('membersModal');showHistory(${m.id})">${t("view")}</button>
+                     </div>`
                   : `<div class="member-dir-actions">
+                       <button class="btn-ghost btn-sm" onclick="openMemberPassbook(${m.id})">Passbook</button>
                        <button class="btn-ghost btn-sm" onclick="closeModal('membersModal');showHistory(${m.id})">${t("historyBtn")}</button>
                        <button class="btn-ghost btn-sm" onclick="openEditMemberModal(${m.id})">${t("edit")}</button>
                        <button class="btn-danger btn-sm" onclick="openDeleteMemberModal(${m.id})">${t("del")}</button>

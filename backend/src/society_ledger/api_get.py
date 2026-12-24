@@ -12,7 +12,8 @@ from society_ledger.exports import (
     build_csv_export,
     build_report_html,
 )
-from society_ledger.reports import build_member_statement_html
+from society_ledger.reports import build_member_passbook_html, build_member_statement_html
+from society_ledger.spreadsheet import XLSX_CONTENT_TYPE, build_all_xlsx, build_month_xlsx
 from society_ledger.whatsapp import MONTH_NAMES_EN, build_whatsapp_messages
 from society_ledger.whatsapp_locales import default_whatsapp_locales
 
@@ -79,6 +80,25 @@ class GetRoutes:
             self._send_text(200, build_report_html(sheet, auto_print=auto_print, society_id=sid), "text/html; charset=utf-8")
             return
 
+        if len(parts) == 2 and parts[0] == "passbook":
+            query = parse_qs(parsed.query)
+            auto_print = query.get("print", ["0"])[0] == "1"
+            history = db.get_member_history(int(parts[1]))
+            if not history:
+                self._send_text(404, "<h1>Member not found</h1>", "text/html; charset=utf-8")
+                return
+            self._send_text(
+                200,
+                build_member_passbook_html(
+                    history,
+                    db.get_settings(),
+                    society_id=sid,
+                    auto_print=auto_print,
+                ),
+                "text/html; charset=utf-8",
+            )
+            return
+
         if len(parts) == 3 and parts[:2] == ["report", "member"]:
             query = parse_qs(parsed.query)
             try:
@@ -127,6 +147,17 @@ class GetRoutes:
                 )
             except ValueError as exc:
                 self._send_json(400, {"error": str(exc)})
+            return
+
+        if path == "/api/export/all.xlsx":
+            raw = build_all_xlsx(db, MONTH_NAMES_EN)
+            self.send_response(200)
+            self.send_header("Content-Type", XLSX_CONTENT_TYPE)
+            self._send_cors_headers()
+            self.send_header("Content-Disposition", 'attachment; filename="society-ledger-all-months.xlsx"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
             return
 
         if path == "/api/export/all.csv":
@@ -237,6 +268,22 @@ class GetRoutes:
                 return
             sheet["can_undo_rollover"] = db.can_undo_rollover(int(parts[2]))
             self._send_json(200, sheet)
+            return
+
+        if len(parts) == 4 and parts[:2] == ["api", "months"] and parts[3] == "export.xlsx":
+            sheet = db.get_month_sheet(int(parts[2]))
+            if not sheet:
+                self._send_json(404, {"error": "Month not found"})
+                return
+            m = sheet["month"]
+            raw = build_month_xlsx(sheet)
+            self.send_response(200)
+            self.send_header("Content-Type", XLSX_CONTENT_TYPE)
+            self._send_cors_headers()
+            self.send_header("Content-Disposition", f'attachment; filename="society-ledger-{m["year"]}-{m["month"]:02d}.xlsx"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
             return
 
         if len(parts) == 4 and parts[:2] == ["api", "months"] and parts[3] == "export":

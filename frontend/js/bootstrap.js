@@ -19,6 +19,11 @@ async function boot() {
   document.getElementById("modalMount").innerHTML = modals;
   switchMainTab("members");
   await init();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch((err) => {
+      console.warn("Service worker registration skipped:", err);
+    });
+  }
 }
 
 boot().catch((error) => {

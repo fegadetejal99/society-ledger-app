@@ -445,6 +445,199 @@ def build_member_statement_html(
 </div>
 <script>{print_script}</script></body></html>"""
 
+def build_member_passbook_html(
+    history: dict[str, Any],
+    settings: dict[str, Any],
+    society_id: str = "default",
+    auto_print: bool = False,
+) -> str:
+    """Render a shareable, read-only single-member passbook card with lifetime stats."""
+    member = history["member"]
+    entries = history.get("entries", [])
+    loans = history.get("loans", [])
+    cur = settings.get("currency", "₹")
+    society = settings.get("society_name", "Community Savings Society")
+    society_local = settings.get("society_name_local", "").strip()
+    display_society = f"{society} ({society_local})" if society_local else society
+
+    def money(v: Any) -> str:
+        return f"{cur}{int(v or 0):,}"
+
+    latest = entries[0] if entries else None
+    total_shares = int(latest["total_share"]) if latest else sum(int(e.get("share") or 0) for e in entries)
+    current_loan = int(latest["closing_loan_balance"]) if latest else 0
+    credit_bal = int(latest["closing_credit"]) if latest else 0
+    due_bal = int(latest["closing_due"]) if latest else 0
+    total_interest_paid = sum(int(e.get("interest") or 0) for e in entries if e.get("paid_status") == "PAID")
+    total_fine_paid = sum(int(e.get("fine") or 0) for e in entries if e.get("paid_status") == "PAID")
+    paid_months = sum(1 for e in entries if e.get("paid_status") == "PAID")
+    loans_disbursed = [l for l in loans if l.get("status") in ("APPROVED", "DISBURSED")]
+    total_borrowed = sum(int(l.get("amount") or 0) for l in loans_disbursed)
+
+    entry_rows = "".join(
+        f"<tr>"
+        f"<td>{MONTH_NAMES_EN[e['month']]} {e['year']}</td>"
+        f"<td class='r'>{money(e.get('share'))}</td>"
+        f"<td class='r'>{money(e.get('repaid_amount'))}</td>"
+        f"<td class='r'>{money(e.get('interest'))}</td>"
+        f"<td class='r'>{money(e.get('fine'))}</td>"
+        f"<td class='r'><strong>{money(e.get('closing_loan_balance'))}</strong></td>"
+        f"<td class='c'><span class='badge {'paid' if e.get('paid_status') == 'PAID' else 'pending'}'>{_html_escape(e.get('paid_status'))}</span></td>"
+        f"</tr>"
+        for e in entries
+    ) or "<tr><td colspan='7' class='c muted'>No monthly entries recorded yet.</td></tr>"
+
+    loan_rows = "".join(
+        f"<tr>"
+        f"<td>{MONTH_NAMES_EN[l['month']]} {l['year']}</td>"
+        f"<td>{_html_escape(l.get('purpose') or '—')}</td>"
+        f"<td class='r'><strong>{money(l.get('amount'))}</strong></td>"
+        f"<td class='c'><span class='badge {'paid' if l.get('status') in ('APPROVED','DISBURSED') else 'pending'}'>{_html_escape(l.get('status'))}</span></td>"
+        f"</tr>"
+        for l in loans
+    ) or "<tr><td colspan='4' class='c muted'>No loans recorded yet.</td></tr>"
+
+    auto_print_js = "window.addEventListener('load', () => setTimeout(() => window.print(), 250));" if auto_print else ""
+    status_label = "Active Member" if member.get("active", 1) else "Exited / Settled"
+    status_cls = "paid" if member.get("active", 1) else "pending"
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>{_html_escape(member['name'])} — Member Passbook</title>
+  <style>
+    @page {{ size: A4 portrait; margin: 10mm; }}
+    * {{ box-sizing: border-box; }}
+    body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }}
+    .toolbar {{ position: sticky; top: 0; z-index: 20; background: #0f766e; color: #fff; padding: 12px clamp(14px, 2.5vw, 28px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }}
+    .toolbar-actions {{ display: flex; gap: 8px; flex-wrap: wrap; }}
+    .toolbar a, .toolbar button {{ font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; border: 1px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.14); color: #fff; text-decoration: none; cursor: pointer; white-space: nowrap; }}
+    .toolbar button.primary {{ background: #fff; color: #0f766e; border-color: #fff; }}
+    .wrap {{ width: calc(100% - clamp(20px, 4vw, 56px)); max-width: 1040px; margin: 20px auto 36px; }}
+    .card {{ background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 28px rgba(15,23,42,0.07); }}
+    .hero {{ background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color: #fff; padding: clamp(18px, 3vw, 28px); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }}
+    .hero h1 {{ margin: 0; font-size: clamp(20px, 2.6vw, 26px); letter-spacing: -0.02em; }}
+    .hero .sub {{ margin-top: 4px; font-size: 13px; opacity: 0.9; }}
+    .hero-right {{ text-align: right; }}
+    .pill {{ display: inline-block; padding: 4px 11px; border-radius: 999px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.5); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; }}
+    .body {{ padding: clamp(16px, 2.5vw, 24px); }}
+    .kpis {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }}
+    .kpi {{ border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; background: #f8fafc; }}
+    .kpi.accent {{ background: #ecfdf5; border-color: #99f6e4; }}
+    .kpi .lbl {{ font-size: 11.5px; color: #64748b; font-weight: 600; }}
+    .kpi .val {{ font-size: clamp(17px, 2vw, 22px); font-weight: 800; color: #0f172a; margin-top: 3px; }}
+    .kpi.accent .val {{ color: #0f766e; }}
+    .kpi .hint {{ font-size: 11px; color: #64748b; margin-top: 2px; }}
+    .extra-strip {{ display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 18px; font-size: 12.5px; }}
+    h2 {{ margin: 18px 0 8px; font-size: 15px; color: #0f766e; }}
+    .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
+    th, td {{ border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; white-space: nowrap; }}
+    th {{ background: #f0fdfa; color: #115e59; font-weight: 700; border-bottom: 2px solid #99f6e4; }}
+    th.r, td.r {{ text-align: right; }}
+    th.c, td.c {{ text-align: center; }}
+    tr:nth-child(even) td {{ background: #f8fafc; }}
+    .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }}
+    .badge.paid {{ background: #dcfce7; color: #15803d; }}
+    .badge.pending {{ background: #fef3c7; color: #b45309; }}
+    .muted {{ color: #64748b; }}
+    .foot {{ margin-top: 18px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }}
+    @media screen and (max-width: 720px) {{
+      .kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+      .hero-right {{ text-align: left; }}
+      .wrap {{ width: calc(100% - 16px); margin: 10px auto 24px; }}
+    }}
+    @media print {{
+      body {{ background: #fff; font-size: 10px; }}
+      .toolbar {{ display: none !important; }}
+      .wrap {{ width: 100%; max-width: none; margin: 0; }}
+      .card {{ border: none; box-shadow: none; }}
+      .table-scroll {{ overflow: visible; }}
+      th, td {{ padding: 4px 6px; font-size: 9.5px; }}
+    }}
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>Read-Only Member Passbook</strong> · {_html_escape(member['name'])}</div>
+    <div class="toolbar-actions">
+      <button onclick="if (window.opener) window.close(); else history.back();">Close</button>
+      <button id="sharePassbookBtn" onclick="sharePassbook()">Share / Copy Link</button>
+      <a href="/report/member/{int(member['id'])}?society={quote(society_id)}">Full Statement</a>
+      <button class="primary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="hero">
+        <div>
+          <span class="pill">READ-ONLY PASSBOOK</span>
+          <h1 style="margin-top:8px;">{int(member['sr_no'])}. {_html_escape(member['name'])}</h1>
+          <div class="sub">{_html_escape(display_society)} · Phone: {_html_escape(member.get('phone') or '—')}</div>
+        </div>
+        <div class="hero-right">
+          <span class="pill">{status_label}</span>
+          <div class="sub" style="margin-top:8px;">Paid Months: <strong>{paid_months}/{len(entries)}</strong></div>
+        </div>
+      </div>
+      <div class="body">
+        <div class="kpis">
+          <div class="kpi accent"><div class="lbl">Lifetime Total Shares</div><div class="val">{money(total_shares)}</div><div class="hint">{paid_months} paid month(s)</div></div>
+          <div class="kpi"><div class="lbl">Current Loan Balance</div><div class="val">{money(current_loan)}</div><div class="hint">{len(loans_disbursed)} loan(s) · {money(total_borrowed)} borrowed</div></div>
+          <div class="kpi"><div class="lbl">Total Interest Paid</div><div class="val">{money(total_interest_paid)}</div><div class="hint">Fines paid: {money(total_fine_paid)}</div></div>
+          <div class="kpi"><div class="lbl">Net Share Position</div><div class="val">{money(total_shares + credit_bal - current_loan - due_bal)}</div><div class="hint">Share − loan &amp; dues</div></div>
+        </div>
+        <div class="extra-strip">
+          <span><strong>Advance Credit:</strong> {money(credit_bal)}</span>
+          <span><strong>Shortfall / Due:</strong> {money(due_bal)}</span>
+          <span><strong>Loans Taken:</strong> {len(loans_disbursed)}</span>
+          <span><strong>Status:</strong> <span class="badge {status_cls}">{status_label}</span></span>
+        </div>
+        <h2>Monthly Passbook Ledger</h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Month</th><th class="r">Share</th><th class="r">Principal Repaid</th><th class="r">Interest</th><th class="r">Fine</th><th class="r">Loan Balance</th><th class="c">Status</th></tr></thead>
+            <tbody>{entry_rows}</tbody>
+          </table>
+        </div>
+        <h2>Loans History</h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Month</th><th>Purpose</th><th class="r">Amount</th><th class="c">Status</th></tr></thead>
+            <tbody>{loan_rows}</tbody>
+          </table>
+        </div>
+        <div class="foot">
+          <span>Read-only member copy generated by {_html_escape(society)}.</span>
+          <span>Tip: Share this link or use Print / Save PDF for WhatsApp.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    async function sharePassbook() {{
+      const url = window.location.href.split('&print=')[0].split('?print=')[0];
+      if (navigator.share) {{
+        try {{ await navigator.share({{ title: document.title, url }}); return; }} catch (e) {{}}
+      }}
+      if (navigator.clipboard) {{
+        await navigator.clipboard.writeText(url);
+        const btn = document.getElementById("sharePassbookBtn");
+        if (btn) {{
+          const orig = btn.textContent;
+          btn.textContent = "Link Copied!";
+          setTimeout(() => btn.textContent = orig, 1800);
+        }}
+      }}
+    }}
+    {auto_print_js}
+  </script>
+</body>
+</html>"""
+
+
 def build_all_reports_html(db: SocietyDB, auto_print: bool = False, society_id: str = "default") -> str:
     """Render all months (current + back-dated) as one multi-page A4 printable/shareable report."""
     months = sorted(db.list_months(), key=lambda x: (x["year"], x["month"]))
