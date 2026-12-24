@@ -1,6 +1,4 @@
-    function getRolloverPreview() {
-      if (currentSheet.rollover_preview) return currentSheet.rollover_preview;
-
+    function getRolloverPendingDetails() {
       const { month, settings, entries } = currentSheet;
       const lastDay = new Date(month.year, month.month, 0).getDate();
       const dueDay = Math.min(Math.max(1, Number(settings.due_day || 20)), lastDay);
@@ -14,26 +12,45 @@
             / 86400000,
         ),
       );
-      const accruedFine = Math.round(daysLate * Number(settings.fine_per_day || 10));
-      let pendingMemberCount = 0;
+      const finePerDay = Number(settings.fine_per_day || 10);
+      const accruedFine = Math.round(daysLate * finePerDay);
+      const items = [];
       let totalDue = 0;
 
       for (const entry of entries) {
-        const due = Math.max(
-          0,
-          Number(entry.total_payable || 0) - Number(entry.paid_amount || 0),
-          Number(entry.closing_due || 0),
-        );
-        const extraFine = due > 0
-          ? Math.max(0, accruedFine - Number(entry.fine || 0))
-          : 0;
-        if (due + extraFine > 0) {
-          pendingMemberCount += 1;
-          totalDue += due + extraFine;
+        const unpaidDiff = Math.max(0, Number(entry.total_payable || 0) - Number(entry.paid_amount || 0));
+        const shortfall = Math.max(0, Number(entry.closing_due || 0));
+        const baseDue = Math.max(unpaidDiff, shortfall);
+        const extraFine = baseDue > 0 ? Math.max(0, accruedFine - Number(entry.fine || 0)) : 0;
+        const memberTotal = baseDue + extraFine;
+        if (memberTotal > 0) {
+          totalDue += memberTotal;
+          items.push({
+            member_id: entry.member_id,
+            sr_no: entry.sr_no,
+            name: entry.name,
+            unpaid_diff: unpaidDiff,
+            shortfall,
+            base_due: baseDue,
+            extra_fine: extraFine,
+            days_late: daysLate,
+            fine_per_day: finePerDay,
+            total: memberTotal,
+          });
         }
       }
+      return { pending_member_count: items.length, total_due: totalDue, items };
+    }
 
-      return { pending_member_count: pendingMemberCount, total_due: totalDue };
+    function getRolloverPreview() {
+      if (currentSheet.rollover_preview) return currentSheet.rollover_preview;
+      const details = getRolloverPendingDetails();
+      return { pending_member_count: details.pending_member_count, total_due: details.total_due };
+    }
+
+    function openPendingMemberFromRollover(memberId) {
+      closeModal("rolloverModal");
+      openEntryModal(memberId);
     }
 
     function openMonthMetaModal() {
@@ -102,9 +119,40 @@
       document.getElementById("rolloverCashLabel").textContent = t("rolloverCashLabel");
       document.getElementById("rolloverCarryBalance").textContent = fmt(openingCash);
       document.getElementById("rolloverNotice").textContent = t("rolloverNotice");
-      document.getElementById("rolloverDuesLabel").textContent = t("rolloverDuesLabel")
-        .replace("{count}", String(rolloverPreview.pending_member_count || 0));
+      const rolloverDetails = getRolloverPendingDetails();
+      const pendingCount = Number(rolloverPreview.pending_member_count || rolloverDetails.pending_member_count || 0);
+      let duesLabel = t("rolloverDuesLabel").replace("{count}", String(pendingCount));
+      if (pendingCount === 1) duesLabel = duesLabel.replace("1 members", "1 member");
+      document.getElementById("rolloverDuesLabel").textContent = duesLabel;
       document.getElementById("rolloverDuesValue").textContent = fmt(rolloverPreview.total_due || 0);
+
+      const pendingBox = document.getElementById("rolloverPendingMembers");
+      if (rolloverDetails.items.length > 0) {
+        pendingBox.classList.remove("hidden");
+        pendingBox.innerHTML = rolloverDetails.items.map((item) => {
+          const reasonParts = [];
+          if (item.shortfall > 0 && item.shortfall >= item.unpaid_diff) {
+            reasonParts.push(`${fmt(item.shortfall)} shortfall due`);
+          } else if (item.unpaid_diff > 0) {
+            reasonParts.push(`${fmt(item.unpaid_diff)} unpaid`);
+          }
+          if (item.extra_fine > 0) {
+            reasonParts.push(`${fmt(item.extra_fine)} late fine (${item.days_late}d x ${fmt(item.fine_per_day)})`);
+          }
+          return `
+            <div class="rollover-pending-item">
+              <div style="min-width:0;">
+                <strong>${item.sr_no}. ${esc(item.name)}</strong>
+                <div class="breakdown">${reasonParts.join(" + ")} = <strong>${fmt(item.total)}</strong></div>
+              </div>
+              <button type="button" class="btn-ghost btn-sm" onclick="openPendingMemberFromRollover(${item.member_id})">${t("recordShare")}</button>
+            </div>
+          `;
+        }).join("");
+      } else {
+        pendingBox.classList.add("hidden");
+        pendingBox.innerHTML = "";
+      }
       document.getElementById("rolloverPendingCloseLabel").textContent = t("rolloverPendingCloseLabel");
       document.getElementById("rolloverPendingCloseDate").textContent =
         `${pendingCloseDate.getDate()} ${monthNames[pendingCloseDate.getMonth() + 1]} ${pendingCloseDate.getFullYear()}`;

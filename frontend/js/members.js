@@ -39,9 +39,9 @@
             <td class="r col-wide" data-sort-value="${Number(e.interest || 0) + Number(e.fine || 0)}">${intFineStr || '<span class="muted">—</span>'}</td>
             <td class="r" data-label="${esc(t("thTotal"))}" data-sort-value="${e.total_payable}"><strong>${fmt(e.total_payable)}</strong></td>
             <td class="r" data-label="${esc(t("thLoanBal"))}" data-sort-value="${e.closing_loan_balance}">${e.closing_loan_balance ? fmt(e.closing_loan_balance) : '<span class="muted">—</span>'}</td>
-            <td class="c cell-status" data-no-label="1" data-sort-value="${e.paid_status} ${reminder.state}">
-              <span class="tag status-indicator ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">
-                ${e.paid_status === "PAID" ? t("paid") : t("pending")}
+            <td class="c cell-status" data-no-label="1" data-sort-value="${e.paid_status} ${Number(e.closing_due || 0)} ${reminder.state}">
+              <span class="tag status-indicator ${e.paid_status === "PAID" && !Number(e.closing_due || 0) ? "tag-paid" : "tag-pending"}">
+                ${e.paid_status === "PAID" ? (Number(e.closing_due || 0) > 0 ? `${t("paid")} (${fmt(e.closing_due)} ${t("dueLbl")})` : t("paid")) : t("pending")}
               </span>
               ${reminderTag}
             </td>
@@ -69,7 +69,28 @@
       document.getElementById("entryTitle").textContent = `${e.sr_no}. ${e.name}`;
       const defaultShare = Number(currentSheet.settings.monthly_share || 1000);
       const initialShare = (e.paid_status !== "PAID" && !Number(e.share)) ? defaultShare : Number(e.share || 0);
-      document.getElementById("eReceived").value = e.paid_amount > 0 ? e.paid_amount : "";
+      const priorPaid = Number(e.paid_amount || 0);
+      const hasPriorPaid = priorPaid > 0;
+      const paidBox = document.getElementById("alreadyPaidBox");
+      paidBox.classList.toggle("hidden", !hasPriorPaid);
+      // When a payment already exists, leave the box EMPTY so typing adds to it naturally!
+      const recInput = document.getElementById("eReceived");
+      recInput.value = "";
+      if (hasPriorPaid) {
+        const remaining = Math.max(0, Number(e.total_payable || 0) - priorPaid);
+        paidBox.classList.toggle("partial", remaining > 0);
+        document.getElementById("alreadyPaidLabel").textContent = remaining > 0 ? "Partially paid this month" : "Fully paid this month";
+        document.getElementById("alreadyPaidValue").textContent = fmt(priorPaid);
+        document.getElementById("alreadyRemainingValue").textContent = fmt(remaining);
+        document.getElementById("alreadyRemainingValue").style.color = remaining > 0 ? "var(--amber)" : "var(--green)";
+        document.getElementById("eReceivedLabel").textContent = `Pay Now (adds to ${fmt(priorPaid)} already paid)`;
+        recInput.placeholder = remaining > 0 ? `e.g. ${remaining} (max ${fmt(remaining)})` : "Fully paid — leave blank to keep";
+      } else {
+        paidBox.classList.remove("partial");
+        document.getElementById("eReceivedLabel").textContent = "Amount Received (auto-splits Share, Interest & Principal)";
+        recInput.placeholder = "e.g. 2460 (optional — auto-fills Principal)";
+      }
+      document.getElementById("entryInlineError").classList.add("hidden");
       document.getElementById("eShare").value = initialShare;
       document.getElementById("eOrigLoan").value = e.original_loan_amount;
       document.getElementById("eOpenBal").value = e.opening_loan_balance;
@@ -88,6 +109,11 @@
       document.getElementById("entrySaveBtn").classList.toggle("hidden", dis);
       updateEntryPreview(false);
       openModal("entryModal");
+    }
+
+    function getCurrentPriorPaid() {
+      const existingEntry = currentSheet && currentSheet.entries.find((x) => x.member_id === editingMemberId);
+      return existingEntry ? Math.max(0, Number(existingEntry.paid_amount || 0)) : 0;
     }
 
     function manualFineChanged() {
@@ -109,6 +135,9 @@
     function maxReceivedAmount() {
       const share = Math.max(0, Number(document.getElementById("eShare").value || 0));
       const loanBalance = Math.max(0, Number(document.getElementById("eOpenBal").value || 0));
+      const fine = Math.max(0, Number(document.getElementById("eFine").value || 0));
+      const existingEntry = currentSheet.entries.find((x) => x.member_id === editingMemberId);
+      const openDue = existingEntry ? Math.max(0, Number(existingEntry.opening_due || 0)) : 0;
       const settings = currentSheet.settings;
       const rate = Number(settings.monthly_interest_rate_pct || 1);
       const rawInterest = loanBalance * (rate / 100);
@@ -117,16 +146,21 @@
         : settings.interest_rounding === "down"
           ? Math.floor(rawInterest)
           : Math.round(rawInterest);
+      const maxAllowed = Math.round(share + loanBalance + interest + fine + openDue);
+      const priorPaid = getCurrentPriorPaid();
+      const maxAddNow = Math.max(0, maxAllowed - priorPaid);
       const receivedInput = document.getElementById("eReceived");
       if (receivedInput) {
-        receivedInput.max = String(Math.round(share + loanBalance + interest));
-        document.getElementById("receivedLimitHint").textContent =
-          t("paymentLimitHint").replace("{amount}", fmt(Number(receivedInput.max)));
+        receivedInput.max = String(maxAddNow);
+        document.getElementById("receivedLimitHint").textContent = priorPaid > 0
+          ? `Maximum you can pay now: ${fmt(maxAddNow)} (total cap ${fmt(maxAllowed)}).`
+          : t("paymentLimitHint").replace("{amount}", fmt(maxAllowed));
       }
-      return Math.round(share + loanBalance + interest);
+      return maxAllowed;
     }
 
     function splitReceivedAmount() {
+      clearEntryError();
       const rawRec = document.getElementById("eReceived").value;
       if (rawRec === "") {
         updateEntryPreview(true);
@@ -159,13 +193,16 @@
         document.getElementById("eInterest").value = interest;
       }
 
+      const priorPaid = getCurrentPriorPaid();
       const amountInput = document.getElementById("eReceived");
-      const enteredAmount = Number(rawRec || 0);
-      const limit = maxReceivedAmount();
-      const received = Math.min(Math.max(0, enteredAmount), limit);
-      const amountAdjusted = received !== enteredAmount;
-      if (amountAdjusted) amountInput.value = String(received);
+      const enteredPayNow = Number(rawRec || 0);
+      const maxTotal = maxReceivedAmount();
+      const maxPayNow = Math.max(0, maxTotal - priorPaid);
+      const payNow = Math.min(Math.max(0, enteredPayNow), maxPayNow);
+      const amountAdjusted = payNow !== enteredPayNow;
+      if (amountAdjusted) amountInput.value = String(payNow);
 
+      const received = priorPaid + payNow;
       const afterFixed = received - share - interest - fine;
       if (afterFixed >= 0) {
         if (openBal > 0) {
@@ -185,9 +222,12 @@
         document.getElementById("eDue").value = Math.abs(afterFixed);
       }
       updateEntryPreview(false);
-      if (amountAdjusted) {
+      if (priorPaid > 0) {
         document.getElementById("receivedLimitHint").textContent =
-          t("paymentLimited").replace("{amount}", fmt(limit));
+          `New total paid: ${fmt(priorPaid)} + ${fmt(payNow)} = ${fmt(received)} (max ${fmt(maxTotal)}).`;
+      } else if (amountAdjusted) {
+        document.getElementById("receivedLimitHint").textContent =
+          t("paymentLimited").replace("{amount}", fmt(maxTotal));
       }
     }
 
@@ -238,20 +278,42 @@
       document.getElementById("entryFormulaHint").textContent = parts.join(" + ");
     }
 
+    function showEntryError(msg) {
+      const el = document.getElementById("entryInlineError");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function clearEntryError() {
+      const el = document.getElementById("entryInlineError");
+      if (el) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
+    }
+
     async function saveEntryModal() {
+      clearEntryError();
       const receivedRaw = document.getElementById("eReceived").value;
-      const received = receivedRaw === "" ? null : Number(receivedRaw);
-      const receivedLimit = maxReceivedAmount();
-      if (received !== null && (received < 0 || received > receivedLimit)) {
-        document.getElementById("eReceived").value = String(Math.min(Math.max(0, received), receivedLimit));
-        splitReceivedAmount();
-        toast(t("paymentLimited").replace("{amount}", fmt(receivedLimit)));
+      const priorPaid = getCurrentPriorPaid();
+      const payNow = receivedRaw === "" ? 0 : Number(receivedRaw);
+      const maxTotal = maxReceivedAmount();
+      const maxPayNow = Math.max(0, maxTotal - priorPaid);
+      if (payNow < 0) {
+        showEntryError("Payment amount cannot be negative.");
         return;
       }
+      if (payNow > maxPayNow) {
+        document.getElementById("eReceived").value = String(maxPayNow);
+        splitReceivedAmount();
+        showEntryError(`Maximum you can pay now is ${fmt(maxPayNow)} (total cap ${fmt(maxTotal)}).`);
+        return;
+      }
+      const newPaid = priorPaid + payNow;
       const openingLoan = Number(document.getElementById("eOpenBal").value || 0);
       const principal = Number(document.getElementById("eRepaid").value || 0);
       if (principal < 0 || principal > openingLoan) {
-        toast(t("principalLimit"));
+        showEntryError(t("principalLimit"));
         return;
       }
       const payload = {
@@ -263,7 +325,7 @@
         closing_credit: Number(document.getElementById("eCredit").value || 0),
         closing_due: Number(document.getElementById("eDue").value || 0),
         total_share: Number(document.getElementById("eTotalShare").value || 0),
-        paid_amount: received === null ? 0 : received,
+        paid_amount: newPaid,
         remark: document.getElementById("eRemark").value,
         auto_calc: true,
       };
@@ -275,7 +337,7 @@
           body: JSON.stringify(payload),
         });
       } catch (error) {
-        toast(error.message || String(error));
+        showEntryError(error.message || String(error));
         return;
       }
       closeModal("entryModal");
