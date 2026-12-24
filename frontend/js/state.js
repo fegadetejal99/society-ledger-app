@@ -1,0 +1,19 @@
+    const API_BASE = ((window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) || "http://127.0.0.1:8080").replace(/\/+$/, "");
+    const MONTHS_EN = ["","January","February","March","April","May","June","July","August","September","October","November","December"];
+    const MONTHS_MR = ["","जानेवारी","फेब्रुवारी","मार्च","एप्रिल","मे","जून","जुलै","ऑगस्ट","सप्टेंबर","ऑक्टोबर","नोव्हेंबर","डिसेंबर"];
+
+    let lang = "en";
+    let mainTab = "members";
+    let loanFilter = "ALL";
+    let societies = [];
+    let activeSocietyId = localStorage.getItem("active_society_id") || "default";
+    let months = [];
+    let currentMonthId = null;
+    let currentSheet = null;
+    let editingMemberId = null;
+    let memberWhatsappMember = null;
+    let memberWhatsappPayload = null;
+    let fineManuallyEdited = false;
+    let interestManuallyEdited = false;
+    let authState = { pin_enabled: false, unlocked: true };
+    let treasurerToken = sessionStorage.getItem(`treasurer_token_${activeSocietyId}`) || "";

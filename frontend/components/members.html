@@ -1,0 +1,60 @@
+    <!-- TAB 1: Full-Width Members Ledger + Sticky Desktop Side Rail -->
+    <section class="members-workspace" id="tabPanelMembers">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <div>
+            <h2 id="sheetTitle">Members</h2>
+            <div class="muted" id="sheetMeta"></div>
+          </div>
+          <div class="filters">
+            <input id="searchInput" class="search-input" placeholder="Search member..." oninput="renderMembersTable()" />
+            <select id="statusFilter" onchange="renderMembersTable()">
+              <option value="ALL">All</option>
+              <option value="PAID">Paid</option>
+              <option value="PENDING">Pending</option>
+            </select>
+            <button class="btn-ghost btn-sm" onclick="rolloverMonth()" id="rolloverBtn">Close Month →</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="responsive-cards members-cards">
+            <thead>
+              <tr>
+                <th style="width:46px;">#</th>
+                <th id="thMember">Member</th>
+                <th class="r col-wide" id="thShareCol">Share</th>
+                <th class="r col-wide" id="thRepaidCol">Repaid</th>
+                <th class="r col-wide" id="thIntFineCol">Int / Fine</th>
+                <th class="r" id="thDue">Monthly Total</th>
+                <th class="r" id="thLoan">Loan Balance</th>
+                <th class="c" id="thStatus">Status</th>
+                <th class="r" style="width:150px;"></th>
+              </tr>
+            </thead>
+            <tbody id="memberRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sticky Right Summary Rail (shown on >= 1200px screens so full viewport is used) -->
+      <aside class="side-rail" id="sideRail">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head">
+            <h2 id="railCashTitle">Cash Reconciliation</h2>
+            <div class="rail-actions">
+              <button class="btn-link" onclick="openMonthMetaModal()" id="railEditCashBtn">Edit</button>
+            </div>
+          </div>
+          <div class="pad" id="railCashBody"></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head">
+            <h2 id="railLoansTitle">Loans This Month</h2>
+            <div class="rail-actions">
+              <button class="btn-link" onclick="switchMainTab('loans')" id="railViewLoansBtn">View all →</button>
+            </div>
+          </div>
+          <div class="pad" id="railLoansBody"></div>
+        </div>
+      </aside>
+    </section>

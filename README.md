@@ -6,12 +6,21 @@ Generic, configurable cooperative savings & loan ledger app with **cleanly separ
 
 ```text
 society-ledger-app/
-├── backend/       # Standalone Python REST API + SQLite DB + calculations + backups (zero deps)
-│   └── src/society_ledger/loan_history.py # Loan portfolio aggregation
-├── frontend/      # Static app shell, configured via frontend/config.js
-│   ├── components/ # Reusable page markup
-│   ├── css/        # Page-specific styles
-│   └── js/         # Page-specific behavior
+├── backend/
+│   └── src/society_ledger/
+│       ├── api.py             # Composes the request handler
+│       ├── api_*.py           # Shared HTTP helpers and method-specific routes
+│       ├── db.py              # SocietyDB facade
+│       ├── db_*.py            # Member, month, loan, and backup repository domains
+│       ├── csv_exports.py     # CSV exports
+│       ├── reports.py         # Printable HTML reports
+│       ├── loan_history.py    # Loan portfolio aggregation
+│       ├── server.py          # HTTP server lifecycle
+│       └── whatsapp.py        # Reminder messages and wa.me links
+├── frontend/
+│   ├── components/            # App shell, page templates, and modals
+│   ├── css/                   # Foundation, dashboard, component, dialog, and page styles
+│   └── js/                    # Ordered state, i18n, shared, page, and feature scripts
 └── data/          # Local gitignored SQLite database & automatic backup snapshots
 ```
 
