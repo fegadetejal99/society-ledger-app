@@ -176,7 +176,7 @@
               <strong>${esc(m.name)}</strong>
               ${m.phone ? `<span class="note-badge" style="margin-left:0;">${esc(m.phone)}</span>` : ""}
             </div>
-            <button type="button" class="btn-danger btn-sm" onclick="removeWizardMember(${idx})">✕</button>
+            <button type="button" class="btn-danger btn-sm" onclick="removeWizardMember(${idx})">${t("del")}</button>
           </div>
         `).join("");
     }
@@ -247,7 +247,8 @@
       if (!preview) return;
       const name = document.getElementById("wName").value.trim() || t("welcomeDefaultName");
       const cur = document.getElementById("wCurrency").value.trim() || "₹";
-      const share = Number(document.getElementById("wShare").value || 0).toLocaleString(lang === "en" ? "en-IN" : "mr-IN");
+      const numLocale = (LANG_OPTIONS.find((item) => item.code === lang) || LANG_OPTIONS[0]).locale;
+      const share = Number(document.getElementById("wShare").value || 0).toLocaleString(numLocale);
       const rate = Number(document.getElementById("wRate").value || 0);
       const fine = Number(document.getElementById("wFine").value || 0);
       const dueDay = Number(document.getElementById("wDueDay").value || 20);

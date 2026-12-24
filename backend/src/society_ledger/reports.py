@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from society_ledger.db import SocietyDB
 from society_ledger.whatsapp import MONTH_NAMES_EN
@@ -18,7 +19,7 @@ def _html_escape(value: Any) -> str:
         .replace("'", "&#39;")
     )
 
-def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
+def build_report_html(sheet: dict[str, Any], auto_print: bool = False, society_id: str = "default") -> str:
     """Render a compact, single-page A4 printable/shareable report (supports Unicode/Devanagari)."""
     m = sheet["month"]
     s = sheet["settings"]
@@ -245,7 +246,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
     <div class="toolbar-actions">
       <button onclick="if (window.opener) window.close(); else history.back();">← Close</button>
       <button onclick="shareReport()">Share</button>
-      <a href="/api/months/{m['id']}/export">Download CSV</a>
+      <a href="/api/months/{m['id']}/export?society={quote(society_id)}">Download CSV</a>
       <button class="primary" onclick="window.print()">Save / Export PDF</button>
     </div>
   </div>
@@ -380,22 +381,71 @@ def build_member_statement_html(
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{_html_escape(society)} — {_html_escape(member['name'])} statement</title>
 <style>
-@page{{size:A4 portrait;margin:12mm}}body{{font:13px system-ui,sans-serif;color:#0f172a;max-width:980px;margin:24px auto;padding:16px}}
-h1{{margin-bottom:4px}}.muted{{color:#64748b}}.toolbar{{display:flex;gap:8px;margin:16px 0}}button{{padding:8px 12px}}table{{width:100%;border-collapse:collapse;margin:12px 0 24px}}th,td{{border:1px solid #cbd5e1;padding:7px;text-align:left}}th{{background:#f1f5f9}}.right{{text-align:right}}.totals{{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0}}.totals span{{font-weight:600}}@media print{{body{{margin:0;padding:0}}.toolbar{{display:none}}}}
+  @page {{ size: A4 portrait; margin: 10mm; }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif; color: #0f172a; background: #f1f5f9; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }}
+  .toolbar {{ position: sticky; top: 0; z-index: 20; background: #0f766e; color: #fff; padding: 12px clamp(14px, 2.5vw, 32px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12); }}
+  .toolbar-actions {{ display: flex; gap: 8px; flex-wrap: wrap; }}
+  .toolbar button {{ font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; border: 1px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.14); color: #fff; cursor: pointer; }}
+  .toolbar button.primary {{ background: #fff; color: #0f766e; border-color: #fff; }}
+  .page {{ width: calc(100% - clamp(20px, 4vw, 64px)); max-width: 1280px; margin: 20px auto; background: #fff; padding: clamp(16px, 2.5vw, 28px); border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06); }}
+  .report-header {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; }}
+  .report-header h1 {{ margin: 0; font-size: clamp(18px, 2vw, 24px); color: #0f766e; }}
+  .muted {{ color: #64748b; font-size: 12.5px; }}
+  .kpi-strip {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }}
+  .kpi-tile {{ border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 12px 14px; }}
+  .kpi-tile.primary {{ background: #ecfdf5; border-color: #99f6e4; }}
+  .kpi-tile .lbl {{ font-size: 11.5px; color: #64748b; font-weight: 600; }}
+  .kpi-tile .val {{ font-size: clamp(16px, 1.8vw, 21px); font-weight: 700; margin-top: 2px; }}
+  .kpi-tile.primary .val {{ color: #0f766e; }}
+  h3 {{ margin: 18px 0 8px; font-size: 15px; color: #0f766e; }}
+  .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
+  th, td {{ border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; white-space: nowrap; }}
+  th {{ background: #f0fdfa; color: #115e59; font-weight: 700; border-bottom: 2px solid #99f6e4; }}
+  .right {{ text-align: right; }}
+  tr:nth-child(even) td {{ background: #f8fafc; }}
+  @media screen and (max-width: 780px) {{ .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} .page {{ width: calc(100% - 16px); margin: 10px auto; padding: 14px; }} }}
+  @media print {{ body {{ background: #fff; font-size: 10px; }} .toolbar {{ display: none !important; }} .page {{ width: 100%; max-width: none; margin: 0; padding: 0; border: none; box-shadow: none; }} .table-scroll {{ overflow: visible; }} th, td {{ padding: 4px 6px; font-size: 9.5px; }} }}
 </style></head><body>
-<h1>{_html_escape(society)}</h1><div class="muted">Member statement · {_html_escape(period_label)}</div>
-<h2>{int(member['sr_no'])}. {_html_escape(member['name'])}</h2>
-<div>Phone: {_html_escape(member.get('phone') or '—')} · Current loan balance: <strong>{money(ending_balance)}</strong></div>
-<div class="toolbar"><button onclick="window.print()">Print / Save PDF</button></div>
-<h3>Monthly contributions and repayments</h3>
-<table><thead><tr><th>Month</th><th>Share</th><th>Principal repaid</th><th>Interest</th><th>Fine</th><th>Total payable</th><th>Received</th><th>Status</th><th>Receipt</th></tr></thead>
-<tbody>{''.join(rows) or '<tr><td colspan="9">No ledger entries for this period.</td></tr>'}</tbody></table>
-<div class="totals"><span>Shares: {money(entry_totals['share'])}</span><span>Interest: {money(entry_totals['interest'])}</span><span>Fines: {money(entry_totals['fine'])}</span><span>Received: {money(entry_totals['paid_amount'])}</span></div>
-<h3>Loans</h3><table><thead><tr><th>Month</th><th>Purpose</th><th>Amount</th><th>Status</th></tr></thead>
-<tbody>{loan_rows or '<tr><td colspan="4">No loans recorded for this period.</td></tr>'}</tbody></table>
+<div class="toolbar">
+  <div><strong>Member Statement</strong> · {_html_escape(member['name'])}</div>
+  <div class="toolbar-actions">
+    <button onclick="if (window.opener) window.close(); else history.back();">Close</button>
+    <button class="primary" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</div>
+<div class="page">
+  <div class="report-header">
+    <div>
+      <h1>{_html_escape(society)}</h1>
+      <div class="muted">Member Statement · {_html_escape(period_label)}</div>
+    </div>
+    <div style="text-align:right;">
+      <strong>{int(member['sr_no'])}. {_html_escape(member['name'])}</strong><br />
+      <span class="muted">Phone: {_html_escape(member.get('phone') or '—')}</span>
+    </div>
+  </div>
+  <div class="kpi-strip">
+    <div class="kpi-tile primary"><div class="lbl">Current Loan Balance</div><div class="val">{money(ending_balance)}</div></div>
+    <div class="kpi-tile"><div class="lbl">Total Shares Paid</div><div class="val">{money(entry_totals['share'])}</div></div>
+    <div class="kpi-tile"><div class="lbl">Interest + Fines</div><div class="val">{money(entry_totals['interest'] + entry_totals['fine'])}</div></div>
+    <div class="kpi-tile"><div class="lbl">Total Received</div><div class="val">{money(entry_totals['paid_amount'])}</div></div>
+  </div>
+  <h3>Monthly contributions and repayments</h3>
+  <div class="table-scroll">
+    <table><thead><tr><th>Month</th><th class="right">Share</th><th class="right">Principal repaid</th><th class="right">Interest</th><th class="right">Fine</th><th class="right">Total payable</th><th class="right">Received</th><th>Status</th><th>Receipt</th></tr></thead>
+    <tbody>{''.join(rows) or '<tr><td colspan="9">No ledger entries for this period.</td></tr>'}</tbody></table>
+  </div>
+  <h3>Loans</h3>
+  <div class="table-scroll">
+    <table><thead><tr><th>Month</th><th>Purpose</th><th class="right">Amount</th><th>Status</th></tr></thead>
+    <tbody>{loan_rows or '<tr><td colspan="4">No loans recorded for this period.</td></tr>'}</tbody></table>
+  </div>
+</div>
 <script>{print_script}</script></body></html>"""
 
-def build_all_reports_html(db: SocietyDB, auto_print: bool = False) -> str:
+def build_all_reports_html(db: SocietyDB, auto_print: bool = False, society_id: str = "default") -> str:
     """Render all months (current + back-dated) as one multi-page A4 printable/shareable report."""
     months = sorted(db.list_months(), key=lambda x: (x["year"], x["month"]))
     sections = []
@@ -467,7 +517,7 @@ def build_all_reports_html(db: SocietyDB, auto_print: bool = False) -> str:
     <div><strong>Complete Archive Report</strong> · {len(sections)} month(s)</div>
     <div style="display:flex;gap:6px;">
       <button onclick="if (window.opener) window.close(); else history.back();">← Close</button>
-      <a href="/api/export/all.csv">Download All CSV</a>
+      <a href="/api/export/all.csv?society={quote(society_id)}">Download All CSV</a>
       <button class="primary" onclick="window.print()">Save / Export All PDF</button>
     </div>
   </div>

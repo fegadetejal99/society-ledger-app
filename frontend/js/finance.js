@@ -75,7 +75,7 @@
         return;
       }
       if (closeMonth && (actualCash === "" || actualBank === "")) {
-        alert("Enter both actual closing cash and bank balances before closing the month.");
+        toast("Enter both actual closing cash and bank balances before closing the month.");
         return;
       }
       await api(`/api/months/${currentMonthId}`, {
@@ -218,7 +218,7 @@
           body: JSON.stringify({ year, month }),
         });
         months = await api("/api/months");
-        document.getElementById("monthSelect").innerHTML = months.map((m) => `<option value="${m.id}">${MONTHS_EN[m.month]} ${m.year}</option>`).join("");
+        document.getElementById("monthSelect").innerHTML = months.map((m) => `<option value="${m.id}">${monthNames[m.month]} ${m.year}</option>`).join("");
         closeModal("rolloverModal");
         await loadMonth(next.month.id);
         toast(t("rolloverSuccess"));
@@ -261,8 +261,9 @@
           body: JSON.stringify({}),
         });
         months = await api("/api/months");
+        const undoMonths = getMonthNames();
         document.getElementById("monthSelect").innerHTML =
-          months.map((month) => `<option value="${month.id}">${MONTHS_EN[month.month]} ${month.year}</option>`).join("");
+          months.map((month) => `<option value="${month.id}">${undoMonths[month.month]} ${month.year}</option>`).join("");
         closeModal("undoRolloverModal");
         await loadMonth(restored.month.id);
         toast(t("undoRolloverSuccess"));

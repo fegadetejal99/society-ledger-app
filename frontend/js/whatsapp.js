@@ -1,7 +1,7 @@
     async function openWhatsappModal() {
       const d = await api(`/api/months/${currentMonthId}/whatsapp`);
-      document.getElementById("waRem").value = d.reminder_mr;
-      document.getElementById("waSum").value = d.summary_en;
+      document.getElementById("waRem").value = d[`reminder_${lang}`] || d.reminder_en;
+      document.getElementById("waSum").value = d[`summary_${lang}`] || d.summary_en;
       openModal("waModal");
     }
 
@@ -14,7 +14,9 @@
         document.getElementById("memberWhatsappTitle").textContent = `${t("whatsappTitle")} · ${memberWhatsappMember.name}`;
         document.getElementById("memberWhatsappPhoneLabel").childNodes[0].textContent = `${t("mobileNumber")} `;
         document.getElementById("memberWhatsappPhone").value = memberWhatsappMember.phone || "";
-        document.getElementById("memberWhatsappLanguage").value = lang;
+        const waLangSel = document.getElementById("memberWhatsappLanguage");
+        waLangSel.innerHTML = LANG_OPTIONS.map((opt) => `<option value="${opt.code}">${opt.label}</option>`).join("");
+        waLangSel.value = lang;
         document.getElementById("memberWhatsappMessageLabel").childNodes[0].textContent = `${t("whatsappMessage")} `;
         document.getElementById("memberWhatsappNote").textContent = t("whatsappNote");
         document.getElementById("memberWhatsappSendBtn").textContent = t("openWhatsapp");

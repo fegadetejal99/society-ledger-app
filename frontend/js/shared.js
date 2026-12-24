@@ -23,6 +23,25 @@
       document.body.classList.add("app-error-active");
     }
 
+    function openConfirmModal({ title, message, confirmText = "Confirm", danger = true, onConfirm }) {
+      document.getElementById("appConfirmTitle").textContent = title || "Confirm";
+      document.getElementById("appConfirmMessage").textContent = message || "";
+      document.getElementById("appConfirmCancelBtn").textContent = t("cancel");
+      const okBtn = document.getElementById("appConfirmOkBtn");
+      okBtn.textContent = confirmText;
+      okBtn.className = danger ? "btn-danger" : "btn-primary";
+      okBtn.onclick = async () => {
+        okBtn.disabled = true;
+        try {
+          closeModal("appConfirmModal");
+          await onConfirm();
+        } finally {
+          okBtn.disabled = false;
+        }
+      };
+      openModal("appConfirmModal");
+    }
+
     async function api(url, opts = {}) {
       const headers = { "Content-Type": "application/json", "X-Society-Id": activeSocietyId, ...(opts.headers || {}) };
       if (treasurerToken) headers["X-Treasurer-Token"] = treasurerToken;

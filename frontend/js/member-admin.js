@@ -14,9 +14,7 @@
       formEl.classList.toggle("hidden", readOnly() || isFull);
       limitBanner.classList.toggle("hidden", !isFull);
       if (isFull) {
-        limitBanner.innerHTML = lang === "en"
-          ? `<span><strong>Member limit reached (${list.length}/${maxM}).</strong> Increase Max Members in Settings to add more.</span>`
-          : `<span><strong>सभासद मर्यादा पूर्ण (${list.length}/${maxM}).</strong> अधिक सभासद जोडण्यासाठी सेटिंग्जमध्ये मर्यादा वाढवा.</span>`;
+        limitBanner.innerHTML = `<span><strong>${esc(t("memberLimitReached").replace("{count}", list.length).replace("{max}", maxM))}</strong></span>`;
       }
       const capLabel = maxM > 0 ? `<strong>${list.length} / ${maxM}</strong>` : `<strong>${list.length}</strong>`;
       document.getElementById("membersList").innerHTML = `
@@ -252,10 +250,10 @@
 
     async function addMember() {
       const name = document.getElementById("newMemberName").value.trim();
-      if (!name) return alert("Enter member name");
+      if (!name) return toast(t("wEnterMemberName"));
       const phone = document.getElementById("newMemberPhone").value.trim();
       const phoneDigits = phone.replace(/\D/g, "");
-      if (phoneDigits.length < 7 || phoneDigits.length > 15) return alert("Enter a valid mobile number (7–15 digits).");
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) return toast(t("enterMobile"));
       try {
         await api("/api/members", {
           method: "POST",

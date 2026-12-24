@@ -6,7 +6,7 @@
 
     async function addLoan() {
       const amount = Number(document.getElementById("loanAmount").value || 0);
-      if (!amount) return alert("Enter loan amount");
+      if (!amount || amount <= 0) return toast("Enter a valid loan amount");
       await api(`/api/months/${currentMonthId}/loans`, {
         method: "POST",
         body: JSON.stringify({
@@ -31,10 +31,22 @@
       await loadMonth(currentMonthId);
     }
 
-    async function deleteLoan(id) {
-      if (!confirm("Delete this loan?")) return;
-      await api(`/api/loans/${id}`, { method: "DELETE" });
-      await loadMonth(currentMonthId);
+    function deleteLoan(id) {
+      openConfirmModal({
+        title: "Delete Loan",
+        message: "Permanently delete this loan record?",
+        confirmText: t("del"),
+        danger: true,
+        onConfirm: async () => {
+          try {
+            await api(`/api/loans/${id}`, { method: "DELETE" });
+            toast("Loan deleted");
+            await loadMonth(currentMonthId);
+          } catch (error) {
+            toast(error.message);
+          }
+        },
+      });
     }
 
     function loanScreenContext() {

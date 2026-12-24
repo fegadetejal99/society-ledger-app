@@ -354,9 +354,10 @@
       const data = await api(`/api/members/${memberId}/history`);
       document.getElementById("historyTitle").textContent = `${data.member.sr_no}. ${data.member.name}`;
       const monthValues = data.entries.map((entry) => `${entry.year}-${String(entry.month).padStart(2, "0")}`);
+      const historyMonths = getMonthNames();
       const rows = data.entries.map((e) => `
         <tr>
-          <td data-sort-value="${e.year}-${String(e.month).padStart(2, "0")}">${MONTHS_EN[e.month]} ${e.year}</td>
+          <td data-sort-value="${e.year}-${String(e.month).padStart(2, "0")}">${historyMonths[e.month]} ${e.year}</td>
           <td class="r" data-sort-value="${e.share}">${fmt(e.share)}</td>
           <td class="r" data-sort-value="${e.repaid_amount}">${fmt(e.repaid_amount)}</td>
           <td class="r" data-sort-value="${e.interest}">${fmt(e.interest)}</td>
@@ -400,8 +401,8 @@
       }
       const member = entry;
       const settings = currentSheet.settings;
-      const societyName = lang === "mr" ? settings.society_name_local || settings.society_name : settings.society_name;
-      const societySub = lang === "mr" ? (settings.society_name !== societyName ? settings.society_name : "") : (settings.society_name_local || "");
+      const societyName = lang === "en" ? settings.society_name : (settings.society_name_local || settings.society_name);
+      const societySub = settings.society_name !== societyName ? settings.society_name : (settings.society_name_local && settings.society_name_local !== societyName ? settings.society_name_local : "");
       const monthName = getMonthNames()[month.month];
       const paidAmt = Number(entry.paid_amount || entry.total_payable || 0);
       const receiptMessage = `*${societyName}*\nPayment receipt: ${entry.receipt_no}\nMember: ${member.name}\nPeriod: ${monthName} ${month.year}\nAmount received: ${fmt(paidAmt)}\nThank you!`;
@@ -588,54 +589,54 @@
         <div>
           <h1>${esc(societyName)}</h1>
           ${societySub ? `<div class="sub">${esc(societySub)}</div>` : ""}
-          <div class="doc-label">${lang === "mr" ? "अधिकृत पेमेंट पावती" : "Official Payment Receipt"}</div>
+          <div class="doc-label">${esc(t("receiptOfficialTitle"))}</div>
         </div>
-        <div class="paid-stamp">${lang === "mr" ? "जमा" : "PAID"}</div>
+        <div class="paid-stamp">${esc(t("receiptPaidStamp"))}</div>
       </div>
       <div class="r-body">
         <div class="meta-grid">
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पावती क्रमांक" : "Receipt No"}</div><div class="val">${esc(entry.receipt_no)}</div></div>
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "कालावधी" : "Period"}</div><div class="val">${esc(monthName)} ${month.year}</div></div>
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "सभासदाचे नाव" : "Member Name"}</div><div class="val">${esc(entry.sr_no)}. ${esc(member.name)}</div></div>
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "मोबाईल" : "Phone"}</div><div class="val">${esc(member.phone || "—")}</div></div>
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पेमेंट तारीख" : "Payment Date"}</div><div class="val">${esc(entry.payment_date || "—")}</div></div>
-          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पेमेंट पद्धत" : "Payment Method"}</div><div class="val">${esc(entry.payment_method || "—")}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptNoLabel"))}</div><div class="val">${esc(entry.receipt_no)}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptPeriodLabel"))}</div><div class="val">${esc(monthName)} ${month.year}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptMemberLabel"))}</div><div class="val">${esc(entry.sr_no)}. ${esc(member.name)}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptPhoneLabel"))}</div><div class="val">${esc(member.phone || "—")}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptDateLabel"))}</div><div class="val">${esc(entry.payment_date || "—")}</div></div>
+          <div class="meta-item"><div class="lbl">${esc(t("receiptMethodLabel"))}</div><div class="val">${esc(entry.payment_method || "—")}</div></div>
         </div>
 
         <table>
-          <thead><tr><th>${lang === "mr" ? "तपशील" : "Description"}</th><th class="r">${lang === "mr" ? "रक्कम" : "Amount"}</th></tr></thead>
+          <thead><tr><th>${esc(t("receiptDescCol"))}</th><th class="r">${esc(t("receiptAmountCol"))}</th></tr></thead>
           <tbody>
             ${itemRows.map(([lbl, val]) => `<tr><td>${esc(lbl)}</td><td class="r"><strong>${esc(val)}</strong></td></tr>`).join("")}
           </tbody>
         </table>
 
         <div class="total-box">
-          <div class="lbl">${lang === "mr" ? "एकूण जमा रक्कम" : "Total Amount Received"}</div>
+          <div class="lbl">${esc(t("receiptTotalReceived"))}</div>
           <div class="amt">${esc(fmt(paidAmt))}</div>
         </div>
 
         <div class="bal-strip">
-          <div class="bal-tile"><div class="lbl">${lang === "mr" ? "उर्वरित कर्ज बाकी" : "Remaining Loan Balance"}</div><div class="val">${esc(fmt(entry.closing_loan_balance || 0))}</div></div>
-          <div class="bal-tile"><div class="lbl">${lang === "mr" ? "एकूण जमा शेअर्स" : "Accumulated Total Share"}</div><div class="val">${esc(fmt(entry.total_share || 0))}</div></div>
+          <div class="bal-tile"><div class="lbl">${esc(t("receiptRemainingLoan"))}</div><div class="val">${esc(fmt(entry.closing_loan_balance || 0))}</div></div>
+          <div class="bal-tile"><div class="lbl">${esc(t("receiptTotalShare"))}</div><div class="val">${esc(fmt(entry.total_share || 0))}</div></div>
         </div>
 
         <div class="r-foot">
           <div>
-            <div><strong>${lang === "mr" ? "धन्यवाद!" : "Thank you for your payment."}</strong></div>
-            <div>${lang === "mr" ? "ही संगणकीकृत अधिकृत पावती आहे." : "This is a computer-generated society receipt."}</div>
+            <div><strong>${esc(t("receiptThankYou"))}</strong></div>
+            <div>${esc(t("receiptComputerGenerated"))}</div>
           </div>
           <div class="sig-line">
             <div class="line"></div>
-            <div>${lang === "mr" ? "खजिनदार स्वाक्षरी" : "Authorized Treasurer"}</div>
+            <div>${esc(t("receiptTreasurerSig"))}</div>
           </div>
         </div>
       </div>
     </div>
 
     <div class="actions">
-      <button type="button" class="btn btn-ghost" onclick="window.close()">${lang === "mr" ? "बंद करा" : "Close"}</button>
-      ${normalizedPhone.length >= 7 ? `<a class="btn btn-wa" href="${esc(whatsappUrl)}" target="_blank" rel="noopener">${lang === "mr" ? "व्हॉट्सॲपवर पाठवा" : "Share on WhatsApp"}</a>` : ""}
-      <button type="button" class="btn btn-primary" onclick="window.print()">${lang === "mr" ? "प्रिंट / PDF जतन करा" : "Print / Save PDF"}</button>
+      <button type="button" class="btn btn-ghost" onclick="window.close()">${esc(t("close"))}</button>
+      ${normalizedPhone.length >= 7 ? `<a class="btn btn-wa" href="${esc(whatsappUrl)}" target="_blank" rel="noopener">${esc(t("receiptShareWhatsapp"))}</a>` : ""}
+      <button type="button" class="btn btn-primary" onclick="window.print()">${esc(t("receiptPrintPdf"))}</button>
     </div>
   </div>
 </body>
@@ -650,7 +651,7 @@
       const from = document.getElementById("statementFrom").value;
       const to = document.getElementById("statementTo").value;
       if (from && to && from > to) {
-        alert("The starting month must be before the ending month.");
+        toast("The starting month must be before the ending month.");
         return;
       }
       const params = new URLSearchParams({
