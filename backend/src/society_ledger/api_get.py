@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 from society_ledger.exports import (
@@ -10,6 +12,7 @@ from society_ledger.exports import (
     build_csv_export,
     build_report_html,
 )
+from society_ledger.reports import build_member_statement_html
 from society_ledger.whatsapp import MONTH_NAMES_EN, build_whatsapp_messages
 
 
@@ -43,12 +46,15 @@ class GetRoutes:
                         "/api/societies",
                         "/api/settings",
                         "/api/auth/status",
+                        "/api/audit",
                         "/api/members",
+                        "/api/members/<member_id>/loan-schedule",
                         "/api/loans/history",
                         "/api/months",
                         "/api/backups",
                         "/api/export/all.csv",
                         "/report/<month_id>",
+                        "/report/member/<member_id>",
                         "/report/all",
                     ],
                 },
@@ -66,6 +72,56 @@ class GetRoutes:
                 self._send_text(404, "<h1>Report not found</h1>", "text/html; charset=utf-8")
                 return
             self._send_text(200, build_report_html(sheet, auto_print=auto_print), "text/html; charset=utf-8")
+            return
+
+        if len(parts) == 3 and parts[:2] == ["report", "member"]:
+            query = parse_qs(parsed.query)
+            try:
+                history = db.get_member_history(int(parts[2]))
+                if not history:
+                    self._send_json(404, {"error": "Member not found"})
+                    return
+
+                def parse_period(value: str) -> Optional[tuple[int, int]]:
+                    if not value:
+                        return None
+                    parsed_period = datetime.strptime(value, "%Y-%m")
+                    return parsed_period.year, parsed_period.month
+
+                start = parse_period(query.get("from", [""])[0])
+                end = parse_period(query.get("to", [""])[0])
+                if start and end and start > end:
+                    raise ValueError("The starting month must be before the ending month.")
+                history["entries"] = [
+                    entry for entry in history["entries"]
+                    if (start is None or (entry["year"], entry["month"]) >= start)
+                    and (end is None or (entry["year"], entry["month"]) <= end)
+                ]
+                history["loans"] = [
+                    loan for loan in history["loans"]
+                    if (start is None or (loan["year"], loan["month"]) >= start)
+                    and (end is None or (loan["year"], loan["month"]) <= end)
+                ]
+                if start and end:
+                    period_label = f"{start[0]}-{start[1]:02d} to {end[0]}-{end[1]:02d}"
+                elif start:
+                    period_label = f"From {start[0]}-{start[1]:02d}"
+                elif end:
+                    period_label = f"Through {end[0]}-{end[1]:02d}"
+                else:
+                    period_label = "All available months"
+                self._send_text(
+                    200,
+                    build_member_statement_html(
+                        history,
+                        db.get_settings(),
+                        period_label=period_label,
+                        auto_print=query.get("print", ["0"])[0] == "1",
+                    ),
+                    "text/html; charset=utf-8",
+                )
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
             return
 
         if path == "/api/export/all.csv":
@@ -98,6 +154,16 @@ class GetRoutes:
             self._send_json(200, db.get_loan_history())
             return
 
+        if path == "/api/audit":
+            query = parse_qs(parsed.query)
+            try:
+                limit = int(query.get("limit", ["200"])[0])
+            except ValueError:
+                self._send_json(400, {"error": "Audit limit must be a whole number."})
+                return
+            self._send_json(200, db.list_audit_events(limit))
+            return
+
         if len(parts) == 4 and parts[:2] == ["api", "members"] and parts[3] == "history":
             history = db.get_member_history(int(parts[2]))
             if not history:
@@ -106,21 +172,38 @@ class GetRoutes:
             self._send_json(200, history)
             return
 
+        if len(parts) == 4 and parts[:2] == ["api", "members"] and parts[3] == "loan-schedule":
+            schedule = db.get_member_loan_schedule(int(parts[2]))
+            if not schedule:
+                self._send_json(404, {"error": "Member not found"})
+                return
+            self._send_json(200, schedule)
+            return
+
         if path == "/api/months/next-defaults":
             all_months = db.list_months()
             settings = db.get_settings()
             meeting_day = settings.get("default_meeting_day", "21")
+            today = datetime.now()
             if not all_months:
                 self._send_json(200, {
-                    "year": 2026, "month": 1, "opening_cash": 0,
+                    "year": today.year, "month": today.month, "opening_cash": 0,
                     "meeting_date": meeting_day, "source": None,
                 })
                 return
             latest = all_months[0]
             ny = latest["year"] + 1 if latest["month"] == 12 else latest["year"]
             nm = 1 if latest["month"] == 12 else latest["month"] + 1
+            if ny * 12 + nm < today.year * 12 + today.month:
+                ny, nm = today.year, today.month
             prev_sheet = db.get_month_sheet(latest["id"])
-            closing = int(prev_sheet["summary"]["closing_cash"]) if prev_sheet else 0
+            if (
+                latest.get("actual_closing_cash") is not None
+                and latest.get("actual_closing_bank") is not None
+            ):
+                closing = int(latest["actual_closing_cash"]) + int(latest["actual_closing_bank"])
+            else:
+                closing = int(prev_sheet["summary"]["closing_cash"]) if prev_sheet else 0
             self._send_json(200, {
                 "year": ny,
                 "month": nm,

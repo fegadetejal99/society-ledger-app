@@ -43,6 +43,7 @@ class UpdateRoutes:
                     closing_due=body.get("closing_due"),
                     remark=body.get("remark"),
                     auto_calc=bool(body.get("auto_calc", True)),
+                    actor=self._audit_actor(db),
                 )
                 self._send_json(200, entry)
                 return
@@ -74,7 +75,7 @@ class UpdateRoutes:
                 return
 
             if len(parts) == 3 and parts[:2] == ["api", "loans"]:
-                updated = db.update_loan(int(parts[2]), body)
+                updated = db.update_loan(int(parts[2]), body, actor=self._audit_actor(db))
                 self._send_json(200 if updated else 404, updated or {"error": "Not found"})
                 return
 

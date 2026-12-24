@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from society_ledger.db_backups import BackupMethods
+from society_ledger.db_audit import AuditMethods
 from society_ledger.db_entries import EntryMethods
 from society_ledger.db_common import DEFAULT_SETTINGS, SCHEMA_SQL, utc_now
 from society_ledger.db_loans import LoanMethods
@@ -17,7 +18,7 @@ from society_ledger.db_members import MemberMethods
 from society_ledger.db_months import MonthMethods
 
 
-class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMethods):
+class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMethods, AuditMethods):
     """Thread-safe lightweight SQLite wrapper (opens fresh connection per call)."""
 
 
@@ -47,10 +48,30 @@ class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMe
                 ("opening_due", "INTEGER NOT NULL DEFAULT 0"),
                 ("closing_credit", "INTEGER NOT NULL DEFAULT 0"),
                 ("closing_due", "INTEGER NOT NULL DEFAULT 0"),
+                ("receipt_no", "TEXT DEFAULT ''"),
             ]
             for col_name, col_def in migrations:
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE ledger_entries ADD COLUMN {col_name} {col_def}")
+            month_cols = {r["name"] for r in conn.execute("PRAGMA table_info(months)").fetchall()}
+            for col_name, col_def in (
+                ("actual_closing_cash", "INTEGER"),
+                ("actual_closing_bank", "INTEGER"),
+                ("reconciliation_note", "TEXT DEFAULT ''"),
+                ("reconciled_at", "TEXT DEFAULT ''"),
+            ):
+                if col_name not in month_cols:
+                    conn.execute(f"ALTER TABLE months ADD COLUMN {col_name} {col_def}")
+            conn.execute(
+                """
+                UPDATE ledger_entries
+                SET receipt_no = (
+                    SELECT 'RCT-' || m.year || printf('%02d', m.month) || '-' || printf('%06d', ledger_entries.id)
+                    FROM months m WHERE m.id = ledger_entries.month_id
+                )
+                WHERE paid_status = 'PAID' AND COALESCE(receipt_no, '') = ''
+                """
+            )
             for key, value in DEFAULT_SETTINGS.items():
                 conn.execute(
                     "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (key, value)
@@ -99,6 +120,16 @@ class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMe
 
     def update_settings(self, updates: dict[str, Any]) -> dict[str, str]:
         allowed = set(DEFAULT_SETTINGS.keys())
+        if "reminder_days_before_due" in updates:
+            try:
+                reminder_days = int(updates["reminder_days_before_due"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Reminder window must be a whole number from 0 to 31.") from exc
+            if not 0 <= reminder_days <= 31:
+                raise ValueError("Reminder window must be a whole number from 0 to 31.")
+        for key in ("whatsapp_template_en", "whatsapp_template_mr"):
+            if key in updates and len(str(updates[key])) > 2000:
+                raise ValueError("WhatsApp templates must be 2,000 characters or fewer.")
         with self._connect() as conn:
             for key, value in updates.items():
                 if key in allowed:

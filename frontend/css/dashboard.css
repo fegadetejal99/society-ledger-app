@@ -103,6 +103,25 @@
       top: 76px;
     }
     .member-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .member-action-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0;
+    }
+    .member-action-icon-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
     .member-remind-btn {
       display: inline-flex;
       align-items: center;
@@ -128,6 +147,25 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
       align-items: start;
+    }
+    .rollover-summary {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+      background: var(--surface-alt);
+    }
+    .rollover-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .rollover-carry-row {
+      padding-top: 10px;
+      border-top: 1px solid var(--line-soft);
+      font-weight: 600;
     }
     .bar-row { margin-bottom: 12px; }
     .bar-row:last-child { margin-bottom: 0; }

@@ -1,6 +1,9 @@
 import json
+import sqlite3
 import threading
+import urllib.error
 import urllib.request
+from datetime import datetime
 
 from society_ledger.db import SocietyDB
 from society_ledger.server import _build_member_whatsapp_text, create_server
@@ -30,13 +33,334 @@ def test_paid_member_message_still_prompts_for_outstanding_loan():
 
     text = _build_member_whatsapp_text(entry, month, settings, lang="en")
 
-    assert "Remaining Loan: ₹5,000" in text
+    assert "🏦 Remaining loan: *₹5,000*" in text
     assert "agreed loan repayment" in text
     entry["closing_loan_balance"] = 0
     no_loan_text = _build_member_whatsapp_text(entry, month, settings, lang="en")
     assert "agreed loan repayment" not in no_loan_text
     entry["paid_amount"] = 0
     assert "₹1,000" not in _build_member_whatsapp_text(entry, month, settings, lang="en")
+
+
+def test_unpaid_whatsapp_reminder_has_polished_bilingual_format():
+    entry = {
+        "name": "मनीष महाजन",
+        "paid_status": "PENDING",
+        "share": 1000,
+        "closing_loan_balance": 6000,
+        "repaid_amount": 0,
+    }
+    month = {"month": 12, "year": 2025}
+    settings = {
+        "society_name": "Community Savings Society",
+        "society_name_local": "समुदाय बचत संस्था",
+        "currency": "₹",
+        "due_day": "20",
+    }
+
+    text_en = _build_member_whatsapp_text(entry, month, settings, lang="en")
+    assert "*December 2025 Payment Summary*" in text_en
+    assert "💰 Monthly share: *₹1,000*" in text_en
+    assert "🏦 Remaining loan: *₹6,000*" in text_en
+    assert "📅 *Due date: 20 December 2025*" in text_en
+
+    text_mr = _build_member_whatsapp_text(entry, month, settings, lang="mr")
+    assert "*डिसेंबर 2025 चा हप्ता तपशील*" in text_mr
+    assert "💰 मासिक हप्ता: *₹1,000*" in text_mr
+    assert "📅 *देय तारीख: 20 डिसेंबर*" in text_mr
+    assert "कृपया देय तारखेपूर्वी हप्ता जमा करून पावती पाठवा." in text_mr
+
+
+def test_custom_whatsapp_template_expands_supported_fields():
+    entry = {
+        "name": "Member One",
+        "paid_status": "PENDING",
+        "share": 1500,
+        "closing_loan_balance": 0,
+        "repaid_amount": 0,
+    }
+    message = _build_member_whatsapp_text(
+        entry,
+        {"month": 1, "year": 2026},
+        {
+            "society_name": "Green Society",
+            "currency": "₹",
+            "due_day": "20",
+            "whatsapp_template_en": "*{society}*\nHi {member}\n{payment_details}\nDue: {due_date}\n{footer}",
+        },
+        lang="en",
+    )
+
+    assert message.startswith("*Green Society*\nHi Member One")
+    assert "💰 Monthly share: *₹1,500*" in message
+    assert "Due: 20 January 2026" in message
+    assert "{society}" not in message
+
+
+def test_receipts_audit_history_and_member_statement_routes(tmp_path):
+    db_path = tmp_path / "receipt-audit.db"
+    server = create_server(db_path, host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, member_body = _req(f"{base}/api/members", "POST", {"name": "Receipt Member"})
+        assert code == 201
+        member_id = json.loads(member_body)["id"]
+        code, month_body = _req(f"{base}/api/months", "POST", {"year": 2025, "month": 12})
+        assert code == 201
+        month_id = json.loads(month_body)["id"]
+        code, entry_body = _req(
+            f"{base}/api/months/{month_id}/entries/{member_id}",
+            "PUT",
+            {"share": 1000, "paid_amount": 1000, "paid_status": "PAID", "payment_date": "2025-12-20"},
+        )
+        assert code == 200
+        entry = json.loads(entry_body)
+        assert entry["receipt_no"].startswith("RCT-202512-")
+
+        with sqlite3.connect(db_path) as conn:
+            conn.execute("UPDATE ledger_entries SET receipt_no = '' WHERE id = ?", (entry["id"],))
+        code, sheet_body = _req(f"{base}/api/months/{month_id}")
+        assert code == 200
+        repaired_entry = json.loads(sheet_body)["entries"][0]
+        assert repaired_entry["paid_status"] == "PAID"
+        assert repaired_entry["receipt_no"] == entry["receipt_no"]
+
+        code, loan_body = _req(
+            f"{base}/api/months/{month_id}/loans",
+            "POST",
+            {"member_id": member_id, "amount": 12000, "term_months": 3, "status": "DISBURSED"},
+        )
+        assert code == 201
+        loan_id = json.loads(loan_body)["id"]
+        code, _ = _req(f"{base}/api/loans/{loan_id}", "DELETE")
+        assert code == 200
+
+        code, audit_body = _req(f"{base}/api/audit")
+        assert code == 200
+        events = json.loads(audit_body)
+        assert [event["action"] for event in events[:3]] == ["deleted", "created", "created"]
+        assert events[-1]["entity_type"] == "payment"
+        assert events[-1]["new_value"]["receipt_no"] == entry["receipt_no"]
+
+        with urllib.request.urlopen(
+            f"{base}/report/member/{member_id}?from=2025-12&to=2025-12"
+        ) as response:
+            statement = response.read().decode("utf-8")
+        assert "Receipt Member" in statement
+        assert entry["receipt_no"] in statement
+        assert "December 2025" in statement
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_payment_limit_covers_share_loan_and_monthly_interest(tmp_path):
+    import pytest
+
+    db = SocietyDB(tmp_path / "payment-limit.db")
+    member = db.add_member("Limit Member")
+    month = db.create_month(year=2025, month=12)
+    maximum = 1000 + 10000 + 100
+
+    with pytest.raises(ValueError, match="Amount received cannot exceed"):
+        db.upsert_entry(
+            month_id=month["id"],
+            member_id=member["id"],
+            share=1000,
+            opening_loan_balance=10000,
+            repaid_amount=10000,
+            paid_amount=maximum + 1,
+            paid_status="PAID",
+        )
+
+    with pytest.raises(ValueError, match="current total payable"):
+        db.upsert_entry(
+            month_id=month["id"],
+            member_id=member["id"],
+            share=1000,
+            opening_loan_balance=10000,
+            repaid_amount=5000,
+            paid_amount=8000,
+            paid_status="PAID",
+        )
+
+    entry = db.upsert_entry(
+        month_id=month["id"],
+        member_id=member["id"],
+        share=1000,
+        opening_loan_balance=10000,
+        repaid_amount=10000,
+        paid_amount=maximum,
+        paid_status="PAID",
+    )
+    assert entry["paid_amount"] == maximum
+
+    with pytest.raises(ValueError, match="Principal repayment cannot exceed"):
+        db.upsert_entry(
+            month_id=month["id"],
+            member_id=member["id"],
+            opening_loan_balance=10000,
+            repaid_amount=10001,
+            paid_status="PAID",
+        )
+
+
+def test_rollover_can_start_a_selected_later_month(tmp_path):
+    server = create_server(tmp_path / "rollover-override.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, source_body = _req(
+            f"{base}/api/months", "POST", {"year": 2025, "month": 12}
+        )
+        assert code == 201
+        source_id = json.loads(source_body)["id"]
+
+        code, next_body = _req(
+            f"{base}/api/months/{source_id}/rollover",
+            "POST",
+            {"year": 2027, "month": 1},
+        )
+        assert code == 201
+        next_sheet = json.loads(next_body)
+        assert (next_sheet["month"]["year"], next_sheet["month"]["month"]) == (2027, 1)
+
+        code, source_sheet = _req(f"{base}/api/months/{source_id}")
+        assert code == 200
+        assert json.loads(source_sheet)["month"]["status"] == "CLOSED"
+
+        try:
+            _req(
+                f"{base}/api/months/{source_id}/rollover",
+                "POST",
+                {"year": 2028, "month": 1},
+            )
+            assert False, "Expected HTTP 400 when rolling over an already closed month."
+        except urllib.error.HTTPError as error:
+            assert error.code == 400
+
+        code, later_source_body = _req(
+            f"{base}/api/months", "POST", {"year": 2026, "month": 12}
+        )
+        assert code == 201
+        later_source_id = json.loads(later_source_body)["id"]
+        try:
+            _req(
+                f"{base}/api/months/{later_source_id}/rollover",
+                "POST",
+                {"year": 2027, "month": 1},
+            )
+            assert False, "Expected HTTP 409 when the target month already exists."
+        except urllib.error.HTTPError as error:
+            assert error.code == 409
+        code, later_source_sheet = _req(f"{base}/api/months/{later_source_id}")
+        assert code == 200
+        assert json.loads(later_source_sheet)["month"]["status"] == "OPEN"
+
+        try:
+            _req(
+                f"{base}/api/months/{later_source_id}/rollover",
+                "POST",
+                {"year": 2026, "month": 11},
+            )
+            assert False, "Expected HTTP 400 for a rollover month before the source."
+        except urllib.error.HTTPError as error:
+            assert error.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_new_month_defaults_catch_up_to_current_calendar_period(tmp_path):
+    server = create_server(tmp_path / "month-defaults.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        today = datetime.now()
+        code, defaults_body = _req(f"{base}/api/months/next-defaults")
+        assert code == 200
+        defaults = json.loads(defaults_body)
+        assert (defaults["year"], defaults["month"]) == (today.year, today.month)
+
+        code, _ = _req(
+            f"{base}/api/months",
+            "POST",
+            {"year": today.year - 1, "month": today.month},
+        )
+        assert code == 201
+        code, defaults_body = _req(f"{base}/api/months/next-defaults")
+        assert code == 200
+        defaults = json.loads(defaults_body)
+        assert (defaults["year"], defaults["month"]) == (today.year, today.month)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_reconciled_actual_balance_is_carried_to_next_month(tmp_path):
+    server = create_server(tmp_path / "reconciliation.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, month_body = _req(f"{base}/api/months", "POST", {"year": 2025, "month": 11})
+        assert code == 201
+        month_id = json.loads(month_body)["id"]
+        req = urllib.request.Request(
+            f"{base}/api/months/{month_id}",
+            data=json.dumps({
+                "actual_closing_cash": 850,
+                "actual_closing_bank": 150,
+                "status": "CLOSED",
+            }).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="PATCH",
+        )
+        with urllib.request.urlopen(req) as response:
+            assert response.status == 200
+        code, defaults_body = _req(f"{base}/api/months/next-defaults")
+        assert code == 200
+        assert json.loads(defaults_body)["opening_cash"] == 1000
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_fixed_term_loan_schedule_includes_projection_and_overdue_amount(tmp_path):
+    db = SocietyDB(tmp_path / "loan-schedule.db")
+    member = db.add_member("Scheduled Borrower")
+    month = db.create_month(2025, 10)
+    db.create_loan(
+        month_id=month["id"],
+        member_id=member["id"],
+        amount=12000,
+        term_months=3,
+        status="DISBURSED",
+    )
+
+    schedule = db.get_member_loan_schedule(member["id"])
+    assert len(schedule["installments"]) == 3
+    assert schedule["installments"][0]["principal_due"] == 4000
+    assert schedule["installments"][0]["interest_due"] == 120
+    assert schedule["scheduled_payoff_year"] == 2026
+    assert schedule["scheduled_payoff_month"] == 1
+    assert schedule["overdue_amount"] > 0
 
 
 def test_loan_history_includes_pending_requests(tmp_path):
@@ -217,13 +541,20 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         code, wa_body = _req(f"{base}/api/months/{month_id}/whatsapp")
         assert code == 200
         current_month_message = json.loads(wa_body)["members"][0]["message_en"]
-        assert "Remaining Loan: ₹68,000" in current_month_message
+        assert "🏦 Remaining loan: *₹68,000*" in current_month_message
 
-        # 4. Rollover to Jan 2026: closing cash = 100000 + 3520 - 20000 = 83520
+        # 4. Save an explicit pre-rollover snapshot, then roll over without an extra snapshot.
+        code, snapshot_body = _req(f"{base}/api/backups", "POST", {"reason": "manual"})
+        assert code == 201
+        manual_snapshot = json.loads(snapshot_body)
+        assert manual_snapshot["reason"] == "manual"
+
+        # Rollover to Jan 2026: closing cash = 100000 + 3520 - 20000 = 83520
         #    opening balance = 48000 + 20000 = 68000 -> interest = 680
         code, body = _req(f"{base}/api/months/{month_id}/rollover", "POST", {})
         assert code == 201
         next_sheet = json.loads(body)
+        assert "backup" not in next_sheet
         assert next_sheet["month"]["year"] == 2026
         assert next_sheet["month"]["month"] == 1
         assert next_sheet["month"]["opening_cash"] == 83520
@@ -265,15 +596,17 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         assert "2025,December" in all_csv
         assert "2026,January" in all_csv
 
-        # 7. Auto-backup created during rollover & one-click restore works
+        # 7. Rollover does not create an extra snapshot; restoring a saved snapshot still works.
         code, backups_body = _req(f"{base}/api/backups")
         assert code == 200
         backups = json.loads(backups_body)
-        assert any(b["reason"] == "pre-rollover-2025-12" for b in backups)
-        pre_rollover_name = next(b["filename"] for b in backups if b["reason"] == "pre-rollover-2025-12")
+        assert not any(b["reason"].startswith("pre-rollover-") for b in backups)
+        assert any(b["filename"] == manual_snapshot["filename"] for b in backups)
 
-        # Restore pre-rollover snapshot -> January 2026 disappears and safety pre-restore backup is saved
-        code, restore_body = _req(f"{base}/api/backups/{pre_rollover_name}/restore", "POST", {})
+        # Restore the manual pre-rollover snapshot -> January 2026 disappears and safety backup is saved
+        code, restore_body = _req(
+            f"{base}/api/backups/{manual_snapshot['filename']}/restore", "POST", {}
+        )
         assert code == 200
         restore_res = json.loads(restore_body)
         assert restore_res["safety_backup"]["reason"] == "pre-restore"
@@ -351,8 +684,8 @@ def test_full_ledger_workflow_and_rollover(tmp_path):
         code, defs_body = _req(f"{base}/api/months/next-defaults")
         assert code == 200
         defs = json.loads(defs_body)
-        assert defs["year"] == 2026
-        assert defs["month"] == 2
+        today = datetime.now()
+        assert (defs["year"], defs["month"]) == (today.year, today.month)
         assert defs["source"] == "January 2026"
 
         code, members_body = _req(f"{base}/api/members")

@@ -3,7 +3,9 @@
       const st = document.getElementById("statusFilter").value;
       const rows = currentSheet.entries.filter((e) => {
         if (q && !e.name.toLowerCase().includes(q)) return false;
-        if (st !== "ALL" && e.paid_status !== st) return false;
+        if (st === "UPCOMING" || st === "OVERDUE") {
+          if (getReminderStatus(e).state !== st) return false;
+        } else if (st !== "ALL" && e.paid_status !== st) return false;
         return true;
       });
 
@@ -18,6 +20,12 @@
 
         const intFineStr = [e.interest ? fmt(e.interest) : "", e.fine ? `<span class="due-txt">+${fmt(e.fine)}</span>` : ""].filter(Boolean).join(" ");
         const remarkTag = e.remark ? `<span class="note-badge">${esc(e.remark)}</span>` : "";
+        const reminder = getReminderStatus(e);
+        const reminderTag = reminder.state === "OVERDUE"
+          ? `<small class="due-txt">${t("overdue")} ${Math.abs(reminder.daysUntilDue)}d</small>`
+          : reminder.state === "UPCOMING"
+            ? `<small class="muted">${reminder.daysUntilDue === 0 ? t("dueToday") : `${t("dueIn")} ${reminder.daysUntilDue}d`}</small>`
+            : "";
         return `
           <tr>
             <td class="muted cell-sr">${e.sr_no}</td>
@@ -35,11 +43,15 @@
                     onclick="${readOnly() ? "openLockModal()" : `togglePaid(${e.member_id}, '${e.paid_status}')`}">
                 ${e.paid_status === "PAID" ? t("paid") : t("pending")}
               </span>
+              ${reminderTag}
             </td>
             <td class="r cell-actions" data-no-label="1">
               <div class="member-row-actions">
                 ${!readOnly() && e.paid_status !== "PAID" ? `<button class="btn-ghost btn-sm member-remind-btn" onclick="openMemberWhatsapp(${e.member_id})" title="Remind now" aria-label="Remind now"><span class="member-remind-icon" aria-hidden="true">WA</span></button>` : ""}
-                <button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${readOnly() ? t("view") : t("recordShare")}</button>
+                ${e.paid_status === "PAID" ? `<button class="btn-ghost btn-sm member-action-icon-btn" onclick="printMemberReceipt(${e.member_id})" title="${esc(t("receipt"))}" aria-label="${esc(t("receipt"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v16.5l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>` : ""}
+                ${readOnly()
+                  ? `<button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${t("view")}</button>`
+                  : `<button class="btn-ghost btn-sm member-action-icon-btn" onclick="openEntryModal(${e.member_id})" title="${esc(t("recordShare"))}" aria-label="${esc(t("recordShare"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5v15H5z"/><path d="M8 8h5.5M8 11h5.5"/><circle cx="18" cy="17" r="4"/><path d="M18 15v4M16 17h4"/></svg></button>`}
               </div>
             </td>
           </tr>`;
@@ -105,13 +117,32 @@
       updateEntryPreview();
     }
 
+    function maxReceivedAmount() {
+      const share = Math.max(0, Number(document.getElementById("eShare").value || 0));
+      const loanBalance = Math.max(0, Number(document.getElementById("eOpenBal").value || 0));
+      const settings = currentSheet.settings;
+      const rate = Number(settings.monthly_interest_rate_pct || 1);
+      const rawInterest = loanBalance * (rate / 100);
+      const interest = settings.interest_rounding === "up"
+        ? Math.ceil(rawInterest)
+        : settings.interest_rounding === "down"
+          ? Math.floor(rawInterest)
+          : Math.round(rawInterest);
+      const receivedInput = document.getElementById("eReceived");
+      if (receivedInput) {
+        receivedInput.max = String(Math.round(share + loanBalance + interest));
+        document.getElementById("receivedLimitHint").textContent =
+          t("paymentLimitHint").replace("{amount}", fmt(Number(receivedInput.max)));
+      }
+      return Math.round(share + loanBalance + interest);
+    }
+
     function splitReceivedAmount() {
       const rawRec = document.getElementById("eReceived").value;
       if (rawRec === "") {
         updateEntryPreview(true);
         return;
       }
-      const received = Math.max(0, Number(rawRec || 0));
       const s = currentSheet.settings;
       const m = currentSheet.month;
       const share = Number(document.getElementById("eShare").value || 0);
@@ -139,6 +170,13 @@
         document.getElementById("eInterest").value = interest;
       }
 
+      const amountInput = document.getElementById("eReceived");
+      const enteredAmount = Number(rawRec || 0);
+      const limit = maxReceivedAmount();
+      const received = Math.min(Math.max(0, enteredAmount), limit);
+      const amountAdjusted = received !== enteredAmount;
+      if (amountAdjusted) amountInput.value = String(received);
+
       const afterFixed = received - share - interest - fine;
       if (afterFixed >= 0) {
         if (openBal > 0) {
@@ -158,6 +196,10 @@
         document.getElementById("eDue").value = Math.abs(afterFixed);
       }
       updateEntryPreview(false);
+      if (amountAdjusted) {
+        document.getElementById("receivedLimitHint").textContent =
+          t("paymentLimited").replace("{amount}", fmt(limit));
+      }
     }
 
     function updateEntryPreview(recalcAuto = true) {
@@ -199,6 +241,7 @@
 
       const total = Math.max(0, share + repaid + interest + fine);
       document.getElementById("entryTotalPreview").textContent = fmt(total);
+      maxReceivedAmount();
       const parts = [`${fmt(share)} share`];
       if (repaid) parts.push(`${fmt(repaid)} principal`);
       if (interest) parts.push(`${fmt(interest)} int`);
@@ -207,6 +250,21 @@
     }
 
     async function saveEntryModal(forceStatus) {
+      const receivedRaw = document.getElementById("eReceived").value;
+      const received = receivedRaw === "" ? null : Number(receivedRaw);
+      const receivedLimit = maxReceivedAmount();
+      if (received !== null && (received < 0 || received > receivedLimit)) {
+        document.getElementById("eReceived").value = String(Math.min(Math.max(0, received), receivedLimit));
+        splitReceivedAmount();
+        toast(t("paymentLimited").replace("{amount}", fmt(receivedLimit)));
+        return;
+      }
+      const openingLoan = Number(document.getElementById("eOpenBal").value || 0);
+      const principal = Number(document.getElementById("eRepaid").value || 0);
+      if (principal < 0 || principal > openingLoan) {
+        toast(t("principalLimit"));
+        return;
+      }
       const payload = {
         share: Number(document.getElementById("eShare").value || 0),
         original_loan_amount: Number(document.getElementById("eOrigLoan").value || 0),
@@ -220,9 +278,18 @@
         remark: document.getElementById("eRemark").value,
         auto_calc: true,
       };
+      if (received !== null) payload.paid_amount = received;
       if (interestManuallyEdited) payload.interest = Number(document.getElementById("eInterest").value || 0);
       if (fineManuallyEdited) payload.fine = Number(document.getElementById("eFine").value || 0);
-      await api(`/api/months/${currentMonthId}/entries/${editingMemberId}`, { method: "PUT", body: JSON.stringify(payload) });
+      try {
+        await api(`/api/months/${currentMonthId}/entries/${editingMemberId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } catch (error) {
+        toast(error.message || String(error));
+        return;
+      }
       closeModal("entryModal");
       toast(forceStatus === "PAID" ? "Saved & marked paid" : "Saved");
       await loadMonth(currentMonthId);
@@ -236,6 +303,7 @@
     async function showHistory(memberId) {
       const data = await api(`/api/members/${memberId}/history`);
       document.getElementById("historyTitle").textContent = `${data.member.sr_no}. ${data.member.name}`;
+      const monthValues = data.entries.map((entry) => `${entry.year}-${String(entry.month).padStart(2, "0")}`);
       const rows = data.entries.map((e) => `
         <tr>
           <td>${MONTHS_EN[e.month]} ${e.year}</td>
@@ -247,7 +315,75 @@
           <td class="c"><span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">${e.paid_status}</span></td>
         </tr>`).join("");
       document.getElementById("historyBody").innerHTML = `
+        <div class="form-grid" style="align-items:end;margin-top:12px;">
+          <label class="field">From month<input id="statementFrom" type="month" value="${monthValues.length ? monthValues[monthValues.length - 1] : ""}" /></label>
+          <label class="field">To month<input id="statementTo" type="month" value="${monthValues.length ? monthValues[0] : ""}" /></label>
+          <button class="btn-primary" onclick="openMemberStatement(${memberId})">${t("statement")} · PDF</button>
+        </div>
         <div class="table-scroll"><table><thead><tr><th>Month</th><th class="r">Share</th><th class="r">Repaid</th><th class="r">Interest</th><th class="r">Fine</th><th class="r">Total</th><th class="c">Status</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="c muted">No history yet.</td></tr>'}</tbody></table></div>`;
       openModal("historyModal");
+    }
+
+    function printMemberReceipt(memberId) {
+      let entry = currentSheet.entries.find((item) => item.member_id === memberId);
+      if (!entry || entry.paid_status !== "PAID") {
+        toast(t("receiptRequiresPaid"));
+        return;
+      }
+      const month = currentSheet.month;
+      const needsReceiptRepair = !entry.receipt_no;
+      if (!entry.receipt_no) {
+        if (entry.entry_id != null) {
+          entry.receipt_no = `RCT-${month.year}${String(month.month).padStart(2, "0")}-${String(entry.entry_id).padStart(6, "0")}`;
+        }
+      }
+      if (!entry || entry.paid_status !== "PAID" || !entry.receipt_no) {
+        toast(t("receiptUnavailable"));
+        return;
+      }
+      const popup = window.open("", "_blank");
+      if (!popup) {
+        toast("Allow pop-ups to print or share the receipt.");
+        return;
+      }
+      const member = entry;
+      const settings = currentSheet.settings;
+      const societyName = lang === "mr" ? settings.society_name_local || settings.society_name : settings.society_name;
+      const monthName = lang === "mr" ? MONTHS_MR[month.month] : MONTHS_EN[month.month];
+      const receiptMessage = `*${societyName}*\n✅ Payment receipt ${entry.receipt_no}\n${member.name} · ${monthName} ${month.year}\nAmount received: ${fmt(entry.paid_amount || entry.total_payable)}\nThank you!`;
+      const digits = String(member.phone || "").replace(/\D/g, "");
+      const countryCode = String(settings.whatsapp_country_code || "91").replace(/\D/g, "");
+      const normalizedPhone = digits.length === 10
+        ? `${countryCode}${digits}`
+        : digits.length === 11 && digits.startsWith("0")
+          ? `${countryCode}${digits.slice(1)}`
+          : digits;
+      const whatsappUrl = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(receiptMessage)}`;
+      popup.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(entry.receipt_no)}</title>
+        <style>body{font:16px system-ui,sans-serif;max-width:680px;margin:40px auto;padding:24px;color:#0f172a}.receipt{border:1px solid #cbd5e1;border-radius:16px;padding:28px}.muted{color:#64748b}.total{font-size:24px;font-weight:700;border-top:1px solid #e2e8f0;padding-top:16px}.actions{display:flex;gap:12px;margin:20px 0}.actions button,.actions a{padding:10px 14px;border:0;border-radius:8px;background:#0f766e;color:white;text-decoration:none;font:inherit;cursor:pointer}.row{display:flex;justify-content:space-between;padding:8px 0}.no-print{display:block}@media print{body{margin:0;padding:0}.receipt{border:0}.no-print{display:none}}</style>
+        <div class="receipt"><h1>${esc(societyName)}</h1><p class="muted">Payment receipt</p><p><strong>Receipt No:</strong> ${esc(entry.receipt_no)}</p><p><strong>Member:</strong> ${esc(member.name)}</p><p><strong>Period:</strong> ${esc(monthName)} ${month.year}</p><p><strong>Payment date:</strong> ${esc(entry.payment_date || "—")}</p>
+        <hr><div class="row"><span>Monthly share</span><strong>${esc(fmt(entry.share))}</strong></div><div class="row"><span>Principal repaid</span><strong>${esc(fmt(entry.repaid_amount))}</strong></div><div class="row"><span>Interest and fine</span><strong>${esc(fmt(Number(entry.interest || 0) + Number(entry.fine || 0)))}</strong></div>
+        <div class="row total"><span>Amount received</span><span>${esc(fmt(entry.paid_amount || entry.total_payable))}</span></div><p class="muted">Payment method: ${esc(entry.payment_method || "—")}</p><p>Thank you for your payment.</p></div>
+        <div class="actions no-print"><button onclick="window.print()">Print / Save PDF</button>${normalizedPhone.length >= 7 ? `<a href="${esc(whatsappUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a>` : ""}</div></html>`);
+      popup.document.close();
+      if (needsReceiptRepair) {
+        loadMonth(currentMonthId).catch((error) => toast(error.message || String(error)));
+      }
+    }
+
+    function openMemberStatement(memberId) {
+      const from = document.getElementById("statementFrom").value;
+      const to = document.getElementById("statementTo").value;
+      if (from && to && from > to) {
+        alert("The starting month must be before the ending month.");
+        return;
+      }
+      const params = new URLSearchParams({
+        ...Object.fromEntries(new URLSearchParams(societyQuery())),
+        from,
+        to,
+        print: "1",
+      });
+      window.open(`${API_BASE}/report/member/${memberId}?${params.toString()}`, "_blank");
     }

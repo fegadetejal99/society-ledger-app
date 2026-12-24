@@ -51,6 +51,9 @@ class HandlerMethods:
         self._send_json(403, {"error": "Read-only mode. Unlock with Treasurer PIN to edit."})
         return False
 
+    def _audit_actor(self, db: SocietyDB) -> str:
+        return "Treasurer (PIN unlocked)" if db.has_pin() else "Local operator"
+
     def _send_json(self, code: int, payload: Any) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)

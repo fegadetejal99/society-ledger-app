@@ -20,7 +20,8 @@
       <!-- The simplest possible workflow: type Total Received and let Share / Interest / Principal split automatically -->
       <div class="form-grid">
         <label class="field full">Amount Received (auto-splits Share, Interest &amp; Principal)
-          <input id="eReceived" type="number" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
+          <input id="eReceived" type="number" min="0" step="1" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
+          <small class="muted" id="receivedLimitHint" aria-live="polite"></small>
         </label>
         <label class="field">Share Amount
           <input id="eShare" type="number" oninput="updateEntryPreview()" />
@@ -99,10 +100,47 @@
         <label class="field">Opening Cash<input id="mOpenCash" type="number" /></label>
         <label class="field">Extra Adjustment<input id="mExtraAdj" type="number" /></label>
         <label class="field full">Adjustment Note<input id="mExtraNote" placeholder="e.g. extra interest received" /></label>
+        <label class="field">Actual Closing Cash<input id="mActualCash" type="number" min="0" /></label>
+        <label class="field">Actual Closing Bank<input id="mActualBank" type="number" min="0" /></label>
+        <label class="field full">Reconciliation Note<input id="mReconcileNote" placeholder="Explain any difference from the ledger balance" /></label>
       </div>
       <div class="modal-foot">
         <button class="btn-ghost" onclick="closeModal('cashModal')">Cancel</button>
-        <button class="btn-primary" onclick="saveMonthMeta()">Save</button>
+        <button class="btn-ghost" onclick="saveMonthMeta()">Save</button>
+        <button class="btn-primary" onclick="saveMonthMeta(true)" id="reconcileCloseBtn">Save &amp; Close Month</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="backdrop" id="rolloverModal" onclick="if(event.target===this) closeModal('rolloverModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="rolloverModalTitle"></h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('rolloverModal')" id="rolloverCloseBtn"></button>
+      </div>
+      <div class="rollover-summary">
+        <div class="rollover-summary-row">
+          <span class="muted" id="rolloverCurrentLabel"></span>
+          <strong id="rolloverCurrentMonth"></strong>
+        </div>
+        <div class="rollover-summary-row">
+          <span class="muted" id="rolloverNextLabel"></span>
+          <strong id="rolloverNextMonth"></strong>
+        </div>
+        <div class="rollover-summary-row rollover-carry-row">
+          <span id="rolloverCashLabel"></span>
+          <strong id="rolloverCarryBalance"></strong>
+        </div>
+      </div>
+      <p class="muted" id="rolloverNotice"></p>
+      <label class="field" style="margin-top:12px;">
+        <span id="rolloverTargetLabel"></span>
+        <input id="rolloverTargetMonth" type="month" required oninput="updateRolloverTargetPreview()" />
+      </label>
+      <small class="muted" id="rolloverTargetHint" aria-live="polite"></small>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('rolloverModal')" id="rolloverCancelBtn"></button>
+        <button class="btn-primary" onclick="rolloverMonth()" id="rolloverConfirmBtn"></button>
       </div>
     </div>
   </div>
@@ -216,6 +254,16 @@
     </div>
   </div>
 
+  <div class="backdrop" id="auditModal" onclick="if(event.target===this) closeModal('auditModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="auditModalTitle">Audit History</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('auditModal')">Close</button>
+      </div>
+      <div id="auditHistoryBody"></div>
+    </div>
+  </div>
+
   <!-- Backups Modal -->
   <div class="backdrop" id="backupsModal" onclick="if(event.target===this) closeModal('backupsModal')">
     <div class="modal wide">
@@ -227,7 +275,7 @@
           <button class="btn-ghost btn-sm" onclick="closeModal('backupsModal')">Close</button>
         </div>
       </div>
-      <p class="muted" style="margin-top:0;">A snapshot is saved automatically before every month rollover and before every restore.</p>
+      <p class="muted" style="margin-top:0;">Automatic snapshots follow the frequency in Settings. A safety snapshot is created before restoring a backup.</p>
       <div id="backupsList"></div>
     </div>
   </div>
@@ -266,7 +314,7 @@
         <label class="field">Share Plan (Months)<input id="sSharePlan" type="number" min="1" /></label>
         <label class="field">Auto-Backup Frequency
           <select id="sBackupFreq">
-            <option value="off">Off (rollover only)</option>
+            <option value="off">Off (manual only)</option>
             <option value="hourly">Hourly</option>
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
@@ -275,6 +323,14 @@
         </label>
         <label class="field">Keep Auto-Backups<input id="sBackupKeep" type="number" min="1" max="100" /></label>
         <label class="field full">Reminder Footer<input id="sReminderFooter" /></label>
+        <label class="field full">English WhatsApp Template
+          <textarea id="sWhatsappTemplateEn" rows="4" maxlength="2000" placeholder="{society}&#10;Hello {member}&#10;{payment_details}"></textarea>
+        </label>
+        <label class="field full">Marathi WhatsApp Template
+          <textarea id="sWhatsappTemplateMr" rows="4" maxlength="2000" placeholder="{society}&#10;नमस्कार {member}&#10;{payment_details}"></textarea>
+        </label>
+        <p class="muted field full" style="margin:0;">Template fields: {society}, {member}, {month}, {year}, {payment_details}, {loan_balance}, {loan_prompt}, {due_date}, {footer}, {status}. Leave blank to use the standard formatted message.</p>
+        <label class="field">Remind before due date (days)<input id="sReminderDays" type="number" min="0" max="31" /></label>
       </div>
       <div class="modal-foot">
         <button class="btn-ghost" onclick="closeModal('settingsModal')">Cancel</button>

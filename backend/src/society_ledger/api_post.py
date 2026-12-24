@@ -110,7 +110,13 @@ class PostRoutes:
                 return
 
             if len(parts) == 4 and parts[:2] == ["api", "months"] and parts[3] == "rollover":
-                next_sheet = db.rollover_to_next_month(int(parts[2]))
+                raw_year = body.get("year")
+                raw_month = body.get("month")
+                next_sheet = db.rollover_to_next_month(
+                    int(parts[2]),
+                    year=int(raw_year) if raw_year not in (None, "") else None,
+                    month=int(raw_month) if raw_month not in (None, "") else None,
+                )
                 self._send_json(201, next_sheet)
                 return
 
@@ -123,6 +129,7 @@ class PostRoutes:
                     purpose=str(body.get("purpose", "")),
                     status=str(body.get("status", "REQUESTED")),
                     approvals_count=int(body.get("approvals_count", 0)),
+                    actor=self._audit_actor(db),
                 )
                 self._send_json(201, loan)
                 return

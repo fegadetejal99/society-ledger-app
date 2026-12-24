@@ -31,6 +31,8 @@ class MonthMethods:
         sheet = self.get_month_sheet(prev["id"])
         if not sheet:
             return 0, dict(prev)
+        if prev["actual_closing_cash"] is not None and prev["actual_closing_bank"] is not None:
+            return int(prev["actual_closing_cash"]) + int(prev["actual_closing_bank"]), dict(prev)
         return int(sheet["summary"]["closing_cash"]), dict(prev)
 
     def create_month(
@@ -59,10 +61,29 @@ class MonthMethods:
     def update_month(self, month_id: int, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
         fields = []
         params = []
-        for col in ("meeting_date", "opening_cash", "extra_adjustment", "extra_note", "status"):
+        for col in (
+            "meeting_date",
+            "opening_cash",
+            "extra_adjustment",
+            "extra_note",
+            "actual_closing_cash",
+            "actual_closing_bank",
+            "reconciliation_note",
+            "status",
+        ):
             if col in updates:
+                value = updates[col]
+                if col in ("actual_closing_cash", "actual_closing_bank"):
+                    if value is not None and int(value) < 0:
+                        raise ValueError(f"{col.replace('_', ' ').capitalize()} cannot be negative.")
+                    value = None if value in ("", None) else int(value)
+                if col == "status" and value not in ("OPEN", "CLOSED"):
+                    raise ValueError("Month status must be OPEN or CLOSED.")
                 fields.append(f"{col} = ?")
-                params.append(updates[col])
+                params.append(value)
+        if "actual_closing_cash" in updates or "actual_closing_bank" in updates:
+            fields.append("reconciled_at = ?")
+            params.append(utc_now())
         if fields:
             params.append(month_id)
             with self._connect() as conn:
@@ -71,15 +92,35 @@ class MonthMethods:
             row = conn.execute("SELECT * FROM months WHERE id = ?", (month_id,)).fetchone()
             return dict(row) if row else None
 
-    def rollover_to_next_month(self, source_month_id: int) -> dict[str, Any]:
-        """Close the current month and create the next month carrying balances & new loans forward."""
+    def rollover_to_next_month(
+        self,
+        source_month_id: int,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+    ) -> dict[str, Any]:
+        """Close the current month and create a later month carrying balances forward."""
         sheet = self.get_month_sheet(source_month_id)
         if not sheet:
             raise ValueError("Source month not found.")
 
         src = sheet["month"]
-        next_year = src["year"] + 1 if src["month"] == 12 else src["year"]
-        next_month_num = 1 if src["month"] == 12 else src["month"] + 1
+        if src["status"] == "CLOSED":
+            raise ValueError("This month is already closed and cannot be rolled over again.")
+
+        default_year = src["year"] + 1 if src["month"] == 12 else src["year"]
+        default_month = 1 if src["month"] == 12 else src["month"] + 1
+        if year is None and month is None:
+            target_year, target_month = default_year, default_month
+        elif year is None or month is None:
+            raise ValueError("Both the new month and year are required.")
+        else:
+            target_year, target_month = int(year), int(month)
+
+        if target_year < 1 or target_year > 9999 or target_month < 1 or target_month > 12:
+            raise ValueError("Choose a valid month and year.")
+        if target_year * 12 + target_month <= int(src["year"]) * 12 + int(src["month"]):
+            raise ValueError("Choose a month after the month being closed.")
+
         settings = sheet["settings"]
         default_share = int(settings.get("monthly_share", "1000"))
 
@@ -89,13 +130,14 @@ class MonthMethods:
                 mid = int(loan["member_id"])
                 new_loans_by_member[mid] = new_loans_by_member.get(mid, 0) + int(loan["amount"])
 
-        # Auto-backup snapshot before closing the month or creating the next month
-        backup_info = self.create_backup(reason=f"pre-rollover-{src['year']}-{src['month']:02d}")
-
         next_month = self.create_month(
-            year=next_year,
-            month=next_month_num,
-            opening_cash=sheet["summary"]["closing_cash"],
+            year=target_year,
+            month=target_month,
+            opening_cash=(
+                int(src["actual_closing_cash"]) + int(src["actual_closing_bank"])
+                if src["actual_closing_cash"] is not None and src["actual_closing_bank"] is not None
+                else sheet["summary"]["closing_cash"]
+            ),
             meeting_date=src["meeting_date"],
         )
 
@@ -127,5 +169,4 @@ class MonthMethods:
 
         self.update_month(source_month_id, {"status": "CLOSED"})
         sheet_out = self.get_month_sheet(next_month["id"])  # type: ignore[assignment]
-        sheet_out["backup"] = backup_info
         return sheet_out

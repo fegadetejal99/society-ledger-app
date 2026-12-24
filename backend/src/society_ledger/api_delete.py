@@ -23,7 +23,7 @@ class DeleteRoutes:
         if not self._require_treasurer(sid, db):
             return
         if len(parts) == 3 and parts[:2] == ["api", "loans"]:
-            ok = db.delete_loan(int(parts[2]))
+            ok = db.delete_loan(int(parts[2]), actor=self._audit_actor(db))
             self._send_json(200 if ok else 404, {"deleted": ok})
             return
         if len(parts) == 3 and parts[:2] == ["api", "backups"]:
