@@ -140,10 +140,10 @@ class EntryMethods:
                     interest_basis="opening",
                     rounding=interest_rounding,
                 )
-                max_received = max(0, new_share + new_open + interest_ceiling)
+                max_received = max(0, new_share + new_open + interest_ceiling + new_fine + new_open_due)
                 if new_paid > max_received:
                     raise ValueError(
-                        "Amount received cannot exceed the member share, outstanding loan, and monthly interest."
+                        "Amount received cannot exceed the member share, outstanding loan, monthly interest, and fine/dues."
                     )
                 if new_paid > new_total:
                     raise ValueError("Amount received cannot exceed the current total payable.")

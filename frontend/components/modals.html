@@ -17,9 +17,20 @@
         <strong id="entryTotalPreview">₹0</strong>
       </div>
 
-      <!-- The simplest possible workflow: type Total Received and let Share / Interest / Principal split automatically -->
+      <!-- One clean payment workflow: when already partially paid, typing here ADDS to the prior payment -->
+      <div id="alreadyPaidBox" class="already-paid-box hidden">
+        <div>
+          <div class="muted" id="alreadyPaidLabel">Already paid this month</div>
+          <strong id="alreadyPaidValue">₹0</strong>
+        </div>
+        <div style="text-align:right;">
+          <div class="muted">Remaining</div>
+          <strong id="alreadyRemainingValue" style="color:var(--amber);">₹0</strong>
+        </div>
+      </div>
       <div class="form-grid">
-        <label class="field full">Amount Received (auto-splits Share, Interest &amp; Principal)
+        <label class="field full">
+          <span id="eReceivedLabel">Amount Received (auto-splits Share, Interest &amp; Principal)</span>
           <input id="eReceived" type="number" min="0" step="1" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
           <small class="muted" id="receivedLimitHint" aria-live="polite"></small>
           <small class="muted" id="paymentStatusHint"></small>
@@ -52,6 +63,8 @@
           <label class="field full">Remark<input id="eRemark" placeholder="Optional note" /></label>
         </div>
       </details>
+
+      <div id="entryInlineError" class="onboarding-error hidden" role="alert" style="margin:8px 0 0;"></div>
 
       <div class="modal-foot entry-foot">
         <button class="btn-link" onclick="openMemberHistoryFromModal()">History</button>
@@ -129,6 +142,7 @@
           <span id="rolloverDuesLabel"></span>
           <strong id="rolloverDuesValue"></strong>
         </div>
+        <div id="rolloverPendingMembers" class="rollover-pending-list hidden"></div>
         <div class="rollover-summary-row">
           <span id="rolloverPendingCloseLabel"></span>
           <strong id="rolloverPendingCloseDate"></strong>
