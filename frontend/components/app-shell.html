@@ -9,7 +9,7 @@
         <select id="monthSelect" class="month-picker" title="Switch month"></select>
       </div>
       <div class="top-actions">
-        <button class="chip-btn" onclick="toggleLang()" id="langTopBtn" title="Switch language">मराठी</button>
+        <select id="langSelect" class="lang-select" aria-label="Language" onchange="setLang(this.value)"></select>
         <button class="chip-btn" onclick="openLockModal()" id="lockTopBtn" title="Treasurer PIN"></button>
         <button class="btn-primary" onclick="openExportModal()" id="exportTopBtn">Export</button>
         <div class="menu-wrap">
@@ -18,12 +18,9 @@
             <button onclick="openWhatsappModal()" id="menuWhatsappBtn">WhatsApp Messages</button>
             <button onclick="openMembersModal()" id="menuMembersBtn">Members Directory</button>
             <button onclick="openAuditHistory()" id="auditMenuBtn">Audit History</button>
-            <button onclick="openNewSocietyModal()" id="menuNewSocietyBtn">+ New Society</button>
-            <button onclick="openNewMonthModal()" id="menuNewMonthBtn">+ New Month</button>
             <button onclick="openBackupsModal()" id="menuBackupsBtn">Backups &amp; Restore</button>
             <button onclick="openSettings()" id="menuSettingsBtn">Settings</button>
             <hr />
-            <button onclick="toggleLang()" id="langMenuBtn">Switch to मराठी</button>
             <button onclick="openLockModal()" id="lockMenuBtn">Treasurer Lock (PIN)</button>
           </div>
         </div>
@@ -46,7 +43,7 @@
             <div class="onboarding-icon" aria-hidden="true">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 11h6"/><path d="M9 15h6"/></svg>
             </div>
-            <button type="button" class="chip-btn" onclick="toggleLang()" id="welcomeLangBtn">मराठी</button>
+            <select id="welcomeLangSelect" class="lang-select" aria-label="Language" onchange="setLang(this.value)"></select>
           </div>
           <h2 id="welcomeNoticeTitle">No society exists yet</h2>
           <p class="muted" id="welcomeNoticeBody">There is no society in the database right now. Create a society to start using this application.</p>
@@ -65,7 +62,7 @@
               <h2 id="welcomeTitle" style="margin:0;">Set up your first society</h2>
               <p class="muted" id="welcomeSubtitle">Follow 3 quick steps to start tracking shares, loans, and cash.</p>
             </div>
-            <button type="button" class="chip-btn" onclick="toggleLang()" id="welcomeLangBtnWizard">मराठी</button>
+            <select id="welcomeLangSelectWizard" class="lang-select" aria-label="Language" onchange="setLang(this.value)"></select>
           </div>
 
           <ol class="wizard-steps" aria-label="Setup steps">

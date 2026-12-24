@@ -180,6 +180,14 @@ class GetRoutes:
             self._send_json(200, schedule)
             return
 
+        if len(parts) == 4 and parts[:2] == ["api", "members"] and parts[3] == "settlement":
+            settlement = db.get_member_settlement(int(parts[2]))
+            if not settlement:
+                self._send_json(404, {"error": "Member not found"})
+                return
+            self._send_json(200, settlement)
+            return
+
         if path == "/api/months/next-defaults":
             all_months = db.list_months()
             settings = db.get_settings()

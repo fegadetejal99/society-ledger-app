@@ -4,7 +4,7 @@
       await refreshAuth();
       months = await api("/api/months");
       const sel = document.getElementById("monthSelect");
-      const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const names = getMonthNames();
       sel.innerHTML = months.map((m) => `<option value="${m.id}">${names[m.month]} ${m.year}</option>`).join("");
       sel.onchange = () => loadMonth(Number(sel.value));
       if (months.length > 0) {
@@ -31,15 +31,13 @@
       const s = currentSheet.settings;
       const m = currentSheet.month;
       const sum = currentSheet.summary;
-      const mName = lang === "en" ? MONTHS_EN[m.month] : MONTHS_MR[m.month];
+      const mName = getMonthNames()[m.month];
       const title = lang === "en" ? s.society_name : (s.society_name_local || s.society_name);
 
       document.title = title;
       applyStaticTranslations();
       document.getElementById("sheetTitle").textContent = t("tabMembers");
-      document.getElementById("sheetMeta").textContent = lang === "en"
-        ? `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/mo (${s.interest_basis}) · Fine ${s.currency}${s.fine_per_day}/day after day ${s.due_day}`
-        : `${mName} ${m.year} · ${s.monthly_interest_rate_pct}%/महिना (${s.interest_basis === "closing" ? "अखेरची बाकी" : "मागील बाकी"}) · दंड ${s.currency}${s.fine_per_day}/दिवस (तारीख ${s.due_day} नंतर)`;
+      document.getElementById("sheetMeta").textContent = `${mName} ${m.year} · ${s.monthly_interest_rate_pct}% (${s.interest_basis}) · ${s.currency}${s.fine_per_day}/day · ${t("thStatus")}: ${m.status}`;
       document.getElementById("mainTabMembers").textContent = `${t("tabMembers")} (${sum.member_count})`;
       document.getElementById("mainTabLoans").textContent =
         t("loansTabCount").replace("{c}", currentSheet.loans.length);
@@ -59,8 +57,8 @@
       const paidPct = sum.member_count > 0 ? Math.round((sum.paid_members / sum.member_count) * 100) : 0;
       document.getElementById("workspaceMeta").innerHTML = `
         <span class="meta-pill">${mName} ${m.year}</span>
-        <span class="meta-pill">${s.monthly_interest_rate_pct}% / ${lang === "en" ? "mo" : "महिना"}</span>
-        <span class="meta-pill">${s.currency}${s.fine_per_day}/${lang === "en" ? "day fine" : "दिवस दंड"} · ${lang === "en" ? "Due" : "अंतिम तारीख"} ${s.due_day}</span>
+        <span class="meta-pill">${s.monthly_interest_rate_pct}% / mo</span>
+        <span class="meta-pill">${s.currency}${s.fine_per_day}/day · Day ${s.due_day}</span>
       `;
 
       document.getElementById("statsRow").innerHTML = `

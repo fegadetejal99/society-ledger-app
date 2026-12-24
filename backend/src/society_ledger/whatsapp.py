@@ -76,9 +76,9 @@ def _build_member_whatsapp_text(
         payment_details = []
         if is_paid:
             payment_details.append(
-                f"✅ *{month_name} {month['year']} चा हप्ता जमा झाला*"
+                f"*{month_name} {month['year']} चा हप्ता जमा झाला*"
                 if lang == "mr"
-                else f"✅ *{month_name} {month['year']} payment received*"
+                else f"*{month_name} {month['year']} payment received*"
             )
             paid_amount = int(entry.get("paid_amount") or 0)
             if paid_amount:
@@ -90,21 +90,21 @@ def _build_member_whatsapp_text(
         else:
             fields = (
                 (
-                    ("💰 मासिक हप्ता", entry.get("share")),
-                    ("📉 कर्ज मुद्दल परतफेड", entry.get("repaid_amount")),
-                    ("📈 व्याज", entry.get("interest")),
-                    ("⚠️ दंड", entry.get("fine")),
-                    ("➖ मागील जमा", entry.get("opening_credit")),
-                    ("➕ मागील बाकी", entry.get("opening_due")),
+                    ("- मासिक हप्ता", entry.get("share")),
+                    ("- कर्ज मुद्दल परतफेड", entry.get("repaid_amount")),
+                    ("- व्याज", entry.get("interest")),
+                    ("- दंड", entry.get("fine")),
+                    ("- मागील जमा", entry.get("opening_credit")),
+                    ("- मागील बाकी", entry.get("opening_due")),
                 )
                 if lang == "mr"
                 else (
-                    ("💰 Monthly share", entry.get("share")),
-                    ("📉 Principal repaid", entry.get("repaid_amount")),
-                    ("📈 Interest", entry.get("interest")),
-                    ("⚠️ Late fine", entry.get("fine")),
-                    ("➖ Prior credit", entry.get("opening_credit")),
-                    ("➕ Prior due", entry.get("opening_due")),
+                    ("- Monthly share", entry.get("share")),
+                    ("- Principal repaid", entry.get("repaid_amount")),
+                    ("- Interest", entry.get("interest")),
+                    ("- Late fine", entry.get("fine")),
+                    ("- Prior credit", entry.get("opening_credit")),
+                    ("- Prior due", entry.get("opening_due")),
                 )
             )
             payment_details.extend(
@@ -139,72 +139,72 @@ def _build_member_whatsapp_text(
         )
 
     if lang == "mr":
-        lines = [f"*{name_local}*", "━━━━━━━━━━━━━━", f"नमस्कार {member_name} 🙏"]
+        lines = [f"*{name_local}*", "--------------", f"नमस्कार {member_name},"]
         if is_paid:
             paid_amount = int(entry.get("paid_amount") or 0)
-            lines.extend(["", f"✅ *{m_mr} {month['year']} चा हप्ता जमा झाला*"])
+            lines.extend(["", f"*{m_mr} {month['year']} चा हप्ता जमा झाला*"])
             if paid_amount:
                 lines.append(f"जमा रक्कम: *{cur}{paid_amount:,}*")
             else:
                 lines.append("धन्यवाद!")
             if loan_balance:
-                lines.append(f"🏦 उर्वरित कर्ज: *{cur}{loan_balance:,}*")
+                lines.append(f"- उर्वरित कर्ज: *{cur}{loan_balance:,}*")
                 if not loan_repayment:
                     lines.append("कृपया पुढील हप्त्यासोबत ठरलेली कर्ज परतफेड देखील जमा करा.")
         else:
             lines.extend(["", f"*{m_mr} {month['year']} चा हप्ता तपशील*"])
             if entry.get("share"):
-                lines.append(f"💰 मासिक हप्ता: *{cur}{entry['share']:,}*")
+                lines.append(f"- मासिक हप्ता: *{cur}{entry['share']:,}*")
             if entry.get("repaid_amount"):
-                lines.append(f"📉 कर्ज मुद्दल परतफेड: *{cur}{entry['repaid_amount']:,}*")
+                lines.append(f"- कर्ज मुद्दल परतफेड: *{cur}{entry['repaid_amount']:,}*")
             if entry.get("interest"):
-                lines.append(f"📈 व्याज: *{cur}{entry['interest']:,}*")
+                lines.append(f"- व्याज: *{cur}{entry['interest']:,}*")
             if entry.get("fine"):
-                lines.append(f"⚠️ दंड: *{cur}{entry['fine']:,}*")
+                lines.append(f"- दंड: *{cur}{entry['fine']:,}*")
             if entry.get("opening_credit"):
-                lines.append(f"➖ मागील जमा: *{cur}{entry['opening_credit']:,}*")
+                lines.append(f"- मागील जमा: *{cur}{entry['opening_credit']:,}*")
             if entry.get("opening_due"):
-                lines.append(f"➕ मागील बाकी: *{cur}{entry['opening_due']:,}*")
+                lines.append(f"- मागील बाकी: *{cur}{entry['opening_due']:,}*")
             if loan_balance:
-                lines.append(f"🏦 उर्वरित कर्ज: *{cur}{loan_balance:,}*")
+                lines.append(f"- उर्वरित कर्ज: *{cur}{loan_balance:,}*")
             if loan_balance and not loan_repayment:
                 lines.append("कृपया या महिन्याच्या हप्त्यासोबत ठरलेली कर्ज परतफेड देखील जमा करा.")
-            lines.extend(["", f"📅 *देय तारीख: {due_day} {m_mr}*"])
+            lines.extend(["", f"*देय तारीख: {due_day} {m_mr}*"])
             if footer:
                 lines.extend(["", footer])
         return "\n".join(lines)
 
-    lines = [f"*{name_en}*", "━━━━━━━━━━━━━━", f"Hello {member_name} 👋"]
+    lines = [f"*{name_en}*", "--------------", f"Hello {member_name},"]
     if is_paid:
         paid_amount = int(entry.get("paid_amount") or 0)
-        lines.extend(["", f"✅ *{m_en} {month['year']} payment received*"])
+        lines.extend(["", f"*{m_en} {month['year']} payment received*"])
         if paid_amount:
             lines.append(f"Amount received: *{cur}{paid_amount:,}*")
         else:
             lines.append("Thank you for your payment!")
         if loan_balance:
-            lines.append(f"🏦 Remaining loan: *{cur}{loan_balance:,}*")
+            lines.append(f"- Remaining loan: *{cur}{loan_balance:,}*")
             if not loan_repayment:
                 lines.append("Please include your agreed loan repayment with your next payment.")
     else:
         lines.extend(["", f"*{m_en} {month['year']} Payment Summary*"])
         if entry.get("share"):
-            lines.append(f"💰 Monthly share: *{cur}{entry['share']:,}*")
+            lines.append(f"- Monthly share: *{cur}{entry['share']:,}*")
         if entry.get("repaid_amount"):
-            lines.append(f"📉 Principal repaid: *{cur}{entry['repaid_amount']:,}*")
+            lines.append(f"- Principal repaid: *{cur}{entry['repaid_amount']:,}*")
         if entry.get("interest"):
-            lines.append(f"📈 Interest: *{cur}{entry['interest']:,}*")
+            lines.append(f"- Interest: *{cur}{entry['interest']:,}*")
         if entry.get("fine"):
-            lines.append(f"⚠️ Late fine: *{cur}{entry['fine']:,}*")
+            lines.append(f"- Late fine: *{cur}{entry['fine']:,}*")
         if entry.get("opening_credit"):
-            lines.append(f"➖ Prior credit: *{cur}{entry['opening_credit']:,}*")
+            lines.append(f"- Prior credit: *{cur}{entry['opening_credit']:,}*")
         if entry.get("opening_due"):
-            lines.append(f"➕ Prior due: *{cur}{entry['opening_due']:,}*")
+            lines.append(f"- Prior due: *{cur}{entry['opening_due']:,}*")
         if loan_balance:
-            lines.append(f"🏦 Remaining loan: *{cur}{loan_balance:,}*")
+            lines.append(f"- Remaining loan: *{cur}{loan_balance:,}*")
         if loan_balance and not loan_repayment:
             lines.append("Please include your agreed loan repayment with this month's payment.")
-        lines.extend(["", f"📅 *Due date: {due_day} {m_en} {month['year']}*"])
+        lines.extend(["", f"*Due date: {due_day} {m_en} {month['year']}*"])
         if footer:
             lines.extend(["", footer])
     return "\n".join(lines)
@@ -259,38 +259,38 @@ def build_whatsapp_messages(sheet: dict[str, Any]) -> dict[str, Any]:
 
     summary_en = (
         f"*{name_en} — {m_en} {month['year']} Summary*\n"
-        f"• Shares due: {cur}{summary['total_share_collected']:,}\n"
-        f"• Loan Repaid: {cur}{summary['total_repaid']:,}\n"
-        f"• Interest ({rate}%): {cur}{summary['total_interest']:,}\n"
-        f"• Fines: {cur}{summary['total_fine']:,}\n"
-        f"• Total due: {cur}{summary['total_due']:,}\n"
-        f"• Collected: {cur}{summary['total_collected']:,}\n"
+        f"- Shares due: {cur}{summary['total_share_collected']:,}\n"
+        f"- Loan Repaid: {cur}{summary['total_repaid']:,}\n"
+        f"- Interest ({rate}%): {cur}{summary['total_interest']:,}\n"
+        f"- Fines: {cur}{summary['total_fine']:,}\n"
+        f"- Total due: {cur}{summary['total_due']:,}\n"
+        f"- Collected: {cur}{summary['total_collected']:,}\n"
     )
     if summary["extra_adjustment"]:
-        summary_en += f"• Extra Adjustment: +{cur}{summary['extra_adjustment']:,}\n"
+        summary_en += f"- Extra Adjustment: +{cur}{summary['extra_adjustment']:,}\n"
     summary_en += (
-        f"• Opening Cash: {cur}{summary['opening_cash']:,}\n"
-        f"• Available Total: {cur}{summary['total_available']:,}\n"
-        f"• Loans Disbursed: -{cur}{summary['loans_disbursed']:,}\n"
-        f"• *Closing Balance: {cur}{summary['closing_cash']:,}*"
+        f"- Opening Cash: {cur}{summary['opening_cash']:,}\n"
+        f"- Available Total: {cur}{summary['total_available']:,}\n"
+        f"- Loans Disbursed: -{cur}{summary['loans_disbursed']:,}\n"
+        f"- *Closing Balance: {cur}{summary['closing_cash']:,}*"
     )
 
     summary_mr = (
         f"*{name_local} — {m_mr} {month['year']} सारांश*\n"
-        f"• देय हप्ते: {cur}{summary['total_share_collected']:,}\n"
-        f"• कर्ज परतफेड: {cur}{summary['total_repaid']:,}\n"
-        f"• व्याज ({rate}%): {cur}{summary['total_interest']:,}\n"
-        f"• दंड: {cur}{summary['total_fine']:,}\n"
-        f"• एकूण देय: {cur}{summary['total_due']:,}\n"
-        f"• प्रत्यक्ष जमा: {cur}{summary['total_collected']:,}\n"
+        f"- देय हप्ते: {cur}{summary['total_share_collected']:,}\n"
+        f"- कर्ज परतफेड: {cur}{summary['total_repaid']:,}\n"
+        f"- व्याज ({rate}%): {cur}{summary['total_interest']:,}\n"
+        f"- दंड: {cur}{summary['total_fine']:,}\n"
+        f"- एकूण देय: {cur}{summary['total_due']:,}\n"
+        f"- प्रत्यक्ष जमा: {cur}{summary['total_collected']:,}\n"
     )
     if summary["extra_adjustment"]:
-        summary_mr += f"• इतर समायोजन: +{cur}{summary['extra_adjustment']:,}\n"
+        summary_mr += f"- इतर समायोजन: +{cur}{summary['extra_adjustment']:,}\n"
     summary_mr += (
-        f"• मागील शिल्लक: {cur}{summary['opening_cash']:,}\n"
-        f"• एकूण उपलब्ध: {cur}{summary['total_available']:,}\n"
-        f"• वाटप कर्ज: -{cur}{summary['loans_disbursed']:,}\n"
-        f"• *अखेरची शिल्लक: {cur}{summary['closing_cash']:,}*"
+        f"- मागील शिल्लक: {cur}{summary['opening_cash']:,}\n"
+        f"- एकूण उपलब्ध: {cur}{summary['total_available']:,}\n"
+        f"- वाटप कर्ज: -{cur}{summary['loans_disbursed']:,}\n"
+        f"- *अखेरची शिल्लक: {cur}{summary['closing_cash']:,}*"
     )
 
     disbursed_loan_amounts: dict[int, int] = {}

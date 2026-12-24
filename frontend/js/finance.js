@@ -87,7 +87,7 @@
       const targetOrdinal = Math.max(sourceNextOrdinal, calendarNextOrdinal);
       const nextYear = Math.floor((targetOrdinal - 1) / 12);
       const nextMonth = (targetOrdinal - 1) % 12 + 1;
-      const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const monthNames = getMonthNames();
       const pendingCloseDate = new Date(month.year, month.month, 1);
       const rolloverPreview = getRolloverPreview();
       const openingCash = month.actual_closing_cash != null && month.actual_closing_bank != null
@@ -128,7 +128,7 @@
       const current = currentSheet.month;
       const targetIsLater = year && month >= 1 && month <= 12
         && year * 12 + month > current.year * 12 + current.month;
-      const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const monthNames = getMonthNames();
       const pendingMemberCount = Number(getRolloverPreview().pending_member_count || 0);
       const eligibleCloseDate = new Date(current.year, current.month, 1);
       const today = new Date();
@@ -189,7 +189,7 @@
         toast(t("undoRolloverSourceMissing"));
         return;
       }
-      const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const monthNames = getMonthNames();
       document.getElementById("undoRolloverModalTitle").textContent = t("undoRolloverTitle");
       document.getElementById("undoRolloverSourceLabel").textContent = t("undoRolloverSourceLabel");
       document.getElementById("undoRolloverSourceMonth").textContent =

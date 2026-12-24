@@ -51,7 +51,7 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
             f"<td>{money(e['fine']) if e['fine'] else '—'}</td>"
             f"<td><strong>{money(e['total_payable']) if e['total_payable'] else '—'}</strong></td>"
             f"<td>{money(e['total_share']) if e['total_share'] else '—'}</td>"
-            f"<td class='{status_cls}'>{_html_escape(e['paid_status'])}</td>"
+            f"<td class='c'><span class='badge {status_cls}'>{_html_escape(e['paid_status'])}</span></td>"
             f"<td class='l remark'>{_html_escape(e['remark'])}</td>"
             f"</tr>"
         )
@@ -95,94 +95,154 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{_html_escape(display_title)} — {month_label} Report</title>
-  <style>
+    <style>
     @page {{ size: A4 portrait; margin: 8mm; }}
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif;
-      color: #111827;
-      background: #f3f4f6;
-      font-size: 11px;
+      color: #0f172a;
+      background: #f1f5f9;
+      font-size: 13px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
     }}
     .toolbar {{
-      background: #14532d;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #0f766e;
       color: #fff;
-      padding: 8px 16px;
+      padding: 12px clamp(14px, 2.5vw, 32px);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
     }}
+    .toolbar-actions {{ display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }}
     .toolbar a, .toolbar button {{
       font-family: inherit;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
-      border-radius: 6px;
-      padding: 6px 12px;
-      border: 1px solid rgba(255,255,255,0.35);
-      background: rgba(255,255,255,0.16);
+      border-radius: 8px;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.32);
+      background: rgba(255,255,255,0.14);
       color: #fff;
       text-decoration: none;
       cursor: pointer;
+      white-space: nowrap;
     }}
-    .toolbar button.primary {{ background: #fff; color: #14532d; border-color: #fff; }}
+    .toolbar a:hover, .toolbar button:hover {{ background: rgba(255,255,255,0.24); }}
+    .toolbar button.primary {{ background: #fff; color: #0f766e; border-color: #fff; }}
     .page {{
-      max-width: 210mm;
-      margin: 12px auto;
+      width: calc(100% - clamp(20px, 4vw, 64px));
+      max-width: 1520px;
+      margin: 20px auto;
       background: #fff;
-      padding: 12px 14px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-      border-radius: 6px;
+      padding: clamp(16px, 2.5vw, 28px);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
     }}
     .report-header {{
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      border-bottom: 2px solid #14532d;
-      padding-bottom: 5px;
-      margin-bottom: 8px;
+      align-items: flex-end;
+      gap: 12px;
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
     }}
-    .report-header h1 {{ margin: 0; font-size: 16px; color: #14532d; }}
-    .report-header .meta {{ font-size: 10px; color: #374151; text-align: right; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 9.5px; }}
-    th, td {{ border: 1px solid #cbd5e1; padding: 2.5px 4px; text-align: right; white-space: nowrap; }}
-    th {{ background: #e8f3ec; color: #14532d; font-weight: 700; font-size: 9px; }}
+    .report-header h1 {{ margin: 0; font-size: clamp(18px, 2vw, 24px); color: #0f766e; letter-spacing: -0.02em; }}
+    .report-header .meta {{ font-size: 12.5px; color: #475569; text-align: right; line-height: 1.5; }}
+    .kpi-strip {{
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }}
+    .kpi-tile {{
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }}
+    .kpi-tile.primary {{
+      background: #ecfdf5;
+      border-color: #99f6e4;
+    }}
+    .kpi-tile .lbl {{ font-size: 11.5px; color: #64748b; font-weight: 600; }}
+    .kpi-tile .val {{ font-size: clamp(16px, 1.8vw, 22px); font-weight: 700; color: #0f172a; margin-top: 2px; }}
+    .kpi-tile.primary .val {{ color: #0f766e; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
+    th, td {{ border: 1px solid #e2e8f0; padding: 8px 10px; text-align: right; white-space: nowrap; }}
+    th {{ background: #f0fdfa; color: #115e59; font-weight: 700; font-size: 11.5px; border-bottom: 2px solid #99f6e4; }}
     th.l, td.l {{ text-align: left; }}
+    th.c, td.c {{ text-align: center; }}
     td.name {{ font-weight: 600; }}
-    td.remark {{ max-width: 110px; overflow: hidden; text-overflow: ellipsis; }}
-    td.paid {{ color: #15803d; font-weight: 700; text-align: center; }}
-    td.pending {{ color: #b45309; font-weight: 700; text-align: center; }}
-    tr:nth-child(even) td {{ background: #f9fafb; }}
-    tr.totals td {{ background: #e8f3ec; font-weight: 800; border-top: 2px solid #14532d; }}
-    .bottom-grid {{ display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; margin-top: 10px; }}
-    .sub-box {{ border: 1px solid #cbd5e1; border-radius: 4px; padding: 7px 9px; }}
-    .sub-box h3 {{ margin: 0 0 5px; font-size: 11px; color: #14532d; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }}
-    .rrow {{ display: flex; justify-content: space-between; padding: 2px 0; font-size: 10px; border-bottom: 1px dashed #e2e8f0; }}
-    .rrow.final {{ border-bottom: none; border-top: 1.5px solid #14532d; font-weight: 800; font-size: 11.5px; color: #14532d; padding-top: 4px; margin-top: 2px; }}
-    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    td.remark {{ max-width: 180px; overflow: hidden; text-overflow: ellipsis; color: #475569; }}
+    .badge {{
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }}
+    .badge.paid {{ background: #dcfce7; color: #15803d; }}
+    .badge.pending {{ background: #fef3c7; color: #b45309; }}
+    tr:nth-child(even) td {{ background: #f8fafc; }}
+    tr.totals td {{ background: #f0fdfa; font-weight: 800; border-top: 2px solid #0f766e; color: #115e59; }}
+    .bottom-grid {{ display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; margin-top: 18px; }}
+    .sub-box {{ border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; background: #fff; }}
+    .sub-box h3 {{ margin: 0 0 10px; font-size: 14px; color: #0f766e; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }}
+    .rrow {{ display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed #e2e8f0; }}
+    .rrow.final {{ border-bottom: none; border-top: 2px solid #0f766e; font-weight: 800; font-size: 15px; color: #0f766e; padding-top: 9px; margin-top: 4px; }}
+    .foot {{ margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
     .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
+    @media screen and (max-width: 900px) {{
+      .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+      .bottom-grid {{ grid-template-columns: 1fr; }}
+    }}
     @media screen and (max-width: 680px) {{
       .toolbar {{ padding: 10px 12px; }}
-      .page {{ margin: 8px; padding: 10px; }}
-      .report-header {{ flex-direction: column; gap: 4px; }}
+      .page {{ width: calc(100% - 16px); margin: 10px auto; padding: 14px; border-radius: 10px; }}
+      .report-header {{ flex-direction: column; align-items: flex-start; gap: 4px; }}
       .report-header .meta {{ text-align: left; }}
-      .bottom-grid {{ grid-template-columns: 1fr; }}
       .foot {{ flex-direction: column; }}
     }}
     @media print {{
-      body {{ background: #fff; }}
+      body {{ background: #fff; font-size: 10px; }}
       .toolbar {{ display: none !important; }}
-      .page {{ max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }}
+      .page {{ width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border: none; border-radius: 0; }}
+      .report-header {{ padding-bottom: 5px; margin-bottom: 8px; }}
+      .report-header h1 {{ font-size: 16px; }}
+      .report-header .meta {{ font-size: 9.5px; }}
+      .kpi-strip {{ gap: 6px; margin-bottom: 8px; }}
+      .kpi-tile {{ padding: 5px 8px; border-radius: 4px; }}
+      .kpi-tile .lbl {{ font-size: 8.5px; }}
+      .kpi-tile .val {{ font-size: 12px; }}
+      table {{ font-size: 8.5px; }}
+      th, td {{ padding: 2.5px 4px; border-color: #cbd5e1; }}
+      .badge {{ padding: 0 4px; font-size: 7.5px; }}
+      td.remark {{ max-width: 95px; }}
+      .bottom-grid {{ gap: 8px; margin-top: 8px; grid-template-columns: 1fr 1.25fr; }}
+      .sub-box {{ padding: 7px 9px; border-radius: 4px; }}
+      .sub-box h3 {{ font-size: 10px; margin-bottom: 4px; padding-bottom: 2px; }}
+      .rrow {{ font-size: 9.5px; padding: 2px 0; }}
+      .rrow.final {{ font-size: 11px; padding-top: 4px; }}
+      .foot {{ font-size: 8.5px; margin-top: 6px; padding-top: 4px; }}
       .table-scroll {{ overflow: visible; }}
     }}
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <div><strong>Shareable A4 Report</strong> · {month_label}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <div><strong>Monthly Ledger Report</strong> · {month_label}</div>
+    <div class="toolbar-actions">
       <button onclick="if (window.opener) window.close(); else history.back();">← Close</button>
       <button onclick="shareReport()">Share</button>
       <a href="/api/months/{m['id']}/export">Download CSV</a>
@@ -197,6 +257,13 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False) -> str:
         <strong>{month_label}</strong> · Meeting Date: {_html_escape(m['meeting_date'])} · Status: {_html_escape(m['status'])}<br />
         Interest: {rate}%/mo ({_html_escape(basis)} balance) · Late Fine: {_html_escape(cur)}{_html_escape(fine_rate)}/day
       </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-tile primary"><div class="lbl">Closing Cash Balance</div><div class="val">{money(summary['closing_cash'])}</div></div>
+      <div class="kpi-tile"><div class="lbl">Monthly Collection</div><div class="val">{money(summary['total_collected'])}</div></div>
+      <div class="kpi-tile"><div class="lbl">Loans Disbursed</div><div class="val">{money(summary['loans_disbursed'])}</div></div>
+      <div class="kpi-tile"><div class="lbl">Outstanding Loans</div><div class="val">{money(summary['total_outstanding_loans'])}</div></div>
     </div>
 
     <div class="table-scroll">
@@ -357,46 +424,42 @@ def build_all_reports_html(db: SocietyDB, auto_print: bool = False) -> str:
   <style>
     @page {{ size: A4 portrait; margin: 8mm; }}
     * {{ box-sizing: border-box; }}
-    body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif; color: #111827; background: #f3f4f6; font-size: 11px; }}
-    .toolbar {{ background: #14532d; color: #fff; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }}
-    .toolbar a, .toolbar button {{ font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 6px 12px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.16); color: #fff; text-decoration: none; cursor: pointer; }}
-    .toolbar button.primary {{ background: #fff; color: #14532d; border-color: #fff; }}
-    .page {{ max-width: 210mm; margin: 12px auto; background: #fff; padding: 12px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-radius: 6px; }}
-    .report-header {{ display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #14532d; padding-bottom: 5px; margin-bottom: 8px; }}
-    .report-header h1 {{ margin: 0; font-size: 16px; color: #14532d; }}
-    .report-header .meta {{ font-size: 10px; color: #374151; text-align: right; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 9.5px; }}
-    th, td {{ border: 1px solid #cbd5e1; padding: 2.5px 4px; text-align: right; white-space: nowrap; }}
-    th {{ background: #e8f3ec; color: #14532d; font-weight: 700; font-size: 9px; }}
+    body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif; color: #0f172a; background: #f1f5f9; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }}
+    .toolbar {{ position: sticky; top: 0; z-index: 20; background: #0f766e; color: #fff; padding: 12px clamp(14px, 2.5vw, 32px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12); }}
+    .toolbar a, .toolbar button {{ font-family: inherit; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 8px 14px; border: 1px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.14); color: #fff; text-decoration: none; cursor: pointer; white-space: nowrap; }}
+    .toolbar button.primary {{ background: #fff; color: #0f766e; border-color: #fff; }}
+    .page {{ width: calc(100% - clamp(20px, 4vw, 64px)); max-width: 1520px; margin: 20px auto; background: #fff; padding: clamp(16px, 2.5vw, 28px); box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06); border: 1px solid #e2e8f0; border-radius: 14px; }}
+    .report-header {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }}
+    .report-header h1 {{ margin: 0; font-size: clamp(18px, 2vw, 24px); color: #0f766e; }}
+    .report-header .meta {{ font-size: 12.5px; color: #475569; text-align: right; }}
+    .kpi-strip {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }}
+    .kpi-tile {{ border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 12px 14px; }}
+    .kpi-tile.primary {{ background: #ecfdf5; border-color: #99f6e4; }}
+    .kpi-tile .lbl {{ font-size: 11.5px; color: #64748b; font-weight: 600; }}
+    .kpi-tile .val {{ font-size: clamp(16px, 1.8vw, 22px); font-weight: 700; color: #0f172a; margin-top: 2px; }}
+    .kpi-tile.primary .val {{ color: #0f766e; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
+    th, td {{ border: 1px solid #e2e8f0; padding: 8px 10px; text-align: right; white-space: nowrap; }}
+    th {{ background: #f0fdfa; color: #115e59; font-weight: 700; font-size: 11.5px; border-bottom: 2px solid #99f6e4; }}
     th.l, td.l {{ text-align: left; }}
+    th.c, td.c {{ text-align: center; }}
     td.name {{ font-weight: 600; }}
-    td.remark {{ max-width: 110px; overflow: hidden; text-overflow: ellipsis; }}
-    td.paid {{ color: #15803d; font-weight: 700; text-align: center; }}
-    td.pending {{ color: #b45309; font-weight: 700; text-align: center; }}
-    tr:nth-child(even) td {{ background: #f9fafb; }}
-    tr.totals td {{ background: #e8f3ec; font-weight: 800; border-top: 2px solid #14532d; }}
-    .bottom-grid {{ display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; margin-top: 10px; }}
-    .sub-box {{ border: 1px solid #cbd5e1; border-radius: 4px; padding: 7px 9px; }}
-    .sub-box h3 {{ margin: 0 0 5px; font-size: 11px; color: #14532d; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }}
-    .rrow {{ display: flex; justify-content: space-between; padding: 2px 0; font-size: 10px; border-bottom: 1px dashed #e2e8f0; }}
-    .rrow.final {{ border-bottom: none; border-top: 1.5px solid #14532d; font-weight: 800; font-size: 11.5px; color: #14532d; padding-top: 4px; margin-top: 2px; }}
-    .foot {{ margin-top: 8px; font-size: 9px; color: #6b7280; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    td.remark {{ max-width: 180px; overflow: hidden; text-overflow: ellipsis; color: #475569; }}
+    .badge {{ display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }}
+    .badge.paid {{ background: #dcfce7; color: #15803d; }}
+    .badge.pending {{ background: #fef3c7; color: #b45309; }}
+    tr:nth-child(even) td {{ background: #f8fafc; }}
+    tr.totals td {{ background: #f0fdfa; font-weight: 800; border-top: 2px solid #0f766e; color: #115e59; }}
+    .bottom-grid {{ display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; margin-top: 18px; }}
+    .sub-box {{ border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }}
+    .sub-box h3 {{ margin: 0 0 10px; font-size: 14px; color: #0f766e; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }}
+    .rrow {{ display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed #e2e8f0; }}
+    .rrow.final {{ border-bottom: none; border-top: 2px solid #0f766e; font-weight: 800; font-size: 15px; color: #0f766e; padding-top: 9px; margin-top: 4px; }}
+    .foot {{ margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
     .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
-    @media screen and (max-width: 680px) {{
-      .toolbar {{ padding: 10px 12px; }}
-      .page {{ margin: 8px; padding: 10px; }}
-      .report-header {{ flex-direction: column; gap: 4px; }}
-      .report-header .meta {{ text-align: left; }}
-      .bottom-grid {{ grid-template-columns: 1fr; }}
-      .foot {{ flex-direction: column; }}
-    }}
-    @media print {{
-      body {{ background: #fff; }}
-      .toolbar {{ display: none !important; }}
-      .page {{ max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0; }}
-      .page-break {{ page-break-after: always; }}
-      .table-scroll {{ overflow: visible; }}
-    }}
+    @media screen and (max-width: 900px) {{ .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} .bottom-grid {{ grid-template-columns: 1fr; }} }}
+    @media screen and (max-width: 680px) {{ .toolbar {{ padding: 10px 12px; }} .page {{ width: calc(100% - 16px); margin: 10px auto; padding: 14px; }} .report-header {{ flex-direction: column; align-items: flex-start; }} .report-header .meta {{ text-align: left; }} .foot {{ flex-direction: column; }} }}
+    @media print {{ body {{ background: #fff; font-size: 10px; }} .toolbar {{ display: none !important; }} .page {{ width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border: none; border-radius: 0; }} .page-break {{ page-break-after: always; }} table {{ font-size: 8.5px; }} th, td {{ padding: 2.5px 4px; border-color: #cbd5e1; }} .kpi-tile {{ padding: 5px 8px; }} .kpi-tile .val {{ font-size: 12px; }} .table-scroll {{ overflow: visible; }} }}
   </style>
 </head>
 <body>

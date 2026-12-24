@@ -45,7 +45,7 @@
 
       const now = new Date();
       const monthSel = document.getElementById("wMonth");
-      const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const names = getMonthNames();
       const curVal = monthSel.value || String(now.getMonth() + 1);
       monthSel.innerHTML = Array.from({ length: 12 }, (_, i) => {
         const m = i + 1;
@@ -187,8 +187,7 @@
       document.getElementById("welcomeNoticeTitle").textContent = t("welcomeNoticeTitle");
       document.getElementById("welcomeNoticeBody").textContent = t("welcomeNoticeBody");
       document.getElementById("wStartWizardBtn").textContent = t("wStartWizard");
-      document.getElementById("welcomeLangBtn").textContent = t("langChip");
-      document.getElementById("welcomeLangBtnWizard").textContent = t("langChip");
+      populateLangSelects();
       document.getElementById("wBackToNoticeBtn").textContent = t("wBack");
       el.textContent = t("welcomeTitle");
       document.getElementById("welcomeSubtitle").textContent = t("welcomeSubtitle");
@@ -218,10 +217,10 @@
       document.getElementById("wNextToConfigBtn").textContent = t("wNextToConfig");
       document.getElementById("wBackToStep2Btn").textContent = t("wBack");
       document.getElementById("welcomeCreateBtn").textContent = t("welcomeCreateBtn");
-      document.getElementById("langTopBtn").textContent = t("langChip");
+      populateLangSelects();
       const monthSel = document.getElementById("wMonth");
       if (monthSel && monthSel.options.length === 12) {
-        const names = lang === "en" ? MONTHS_EN : MONTHS_MR;
+        const names = getMonthNames();
         const cur = monthSel.value;
         Array.from(monthSel.options).forEach((opt, i) => { opt.textContent = names[i + 1]; });
         monthSel.value = cur;
@@ -255,7 +254,7 @@
       const maxM = Number(document.getElementById("wMaxMembers").value || 0);
       const mNum = Number(document.getElementById("wMonth").value || new Date().getMonth() + 1);
       const yr = Number(document.getElementById("wYear").value || new Date().getFullYear());
-      const mName = (lang === "en" ? MONTHS_EN : MONTHS_MR)[mNum] || "";
+      const mName = getMonthNames()[mNum] || "";
       const limitTxt = maxM > 0
         ? t("welcomeLimitCount").replace("{n}", maxM)
         : t("welcomeLimitUnlimited");
@@ -349,17 +348,29 @@
       }
     }
 
-    function promptDeleteSociety() {
+    function openDeleteSocietyModal() {
+      closeMenu();
+      closeModal("settingsModal");
       const active = societies.find((s) => s.id === activeSocietyId);
-      const name = active ? active.name : activeSocietyId;
-      document.getElementById("deleteSocietyPrompt").textContent = t("deleteSocietyConfirmText").replace("{name}", name);
-      document.getElementById("deleteSocietyConfirm").classList.remove("hidden");
-      document.getElementById("deleteSocietyBtn").classList.add("hidden");
+      if (!active) return;
+      document.getElementById("delSocModalTitle").textContent = t("deleteSocietyBtn");
+      document.getElementById("delSocSummary").innerHTML = `
+        <div class="summary-row"><span>${t("wLabelName").replace(" *", "")}</span><strong>${esc(active.name)}</strong></div>
+        <div class="summary-row"><span>${t("tabMembers")}</span><strong>${active.member_count ?? 0}</strong></div>
+        <div class="summary-row"><span>${t("monthsCountLbl")}</span><strong>${active.month_count ?? 0}</strong></div>
+      `;
+      document.getElementById("delSocWarning").textContent = t("deleteSocietyConfirmText").replace("{name}", active.name);
+      document.getElementById("delSocCancelBtn").textContent = t("cancel");
+      document.getElementById("delSocConfirmBtn").textContent = t("deleteSocietyConfirmBtn");
+      openModal("deleteSocietyConfirmModal");
+    }
+
+    function promptDeleteSociety() {
+      openDeleteSocietyModal();
     }
 
     function cancelDeleteSociety() {
-      document.getElementById("deleteSocietyConfirm").classList.add("hidden");
-      document.getElementById("deleteSocietyBtn").classList.remove("hidden");
+      closeModal("deleteSocietyConfirmModal");
     }
 
     async function confirmDeleteSociety() {
@@ -370,10 +381,11 @@
         await api(`/api/societies/${encodeURIComponent(sid)}`, { method: "DELETE" });
         sessionStorage.removeItem(`treasurer_token_${sid}`);
         localStorage.removeItem("active_society_id");
+        closeModal("deleteSocietyConfirmModal");
         closeModal("settingsModal");
-        cancelDeleteSociety();
         currentMonthId = null;
         currentSheet = null;
+        welcomeStep = 0;
         await init();
         toast(t("societyDeleted").replace("{name}", name));
       } catch (err) {

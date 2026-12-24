@@ -339,8 +339,10 @@
       const member = entry;
       const settings = currentSheet.settings;
       const societyName = lang === "mr" ? settings.society_name_local || settings.society_name : settings.society_name;
-      const monthName = lang === "mr" ? MONTHS_MR[month.month] : MONTHS_EN[month.month];
-      const receiptMessage = `*${societyName}*\n✅ Payment receipt ${entry.receipt_no}\n${member.name} · ${monthName} ${month.year}\nAmount received: ${fmt(entry.paid_amount || entry.total_payable)}\nThank you!`;
+      const societySub = lang === "mr" ? (settings.society_name !== societyName ? settings.society_name : "") : (settings.society_name_local || "");
+      const monthName = getMonthNames()[month.month];
+      const paidAmt = Number(entry.paid_amount || entry.total_payable || 0);
+      const receiptMessage = `*${societyName}*\nPayment receipt: ${entry.receipt_no}\nMember: ${member.name}\nPeriod: ${monthName} ${month.year}\nAmount received: ${fmt(paidAmt)}\nThank you!`;
       const digits = String(member.phone || "").replace(/\D/g, "");
       const countryCode = String(settings.whatsapp_country_code || "91").replace(/\D/g, "");
       const normalizedPhone = digits.length === 10
@@ -349,12 +351,233 @@
           ? `${countryCode}${digits.slice(1)}`
           : digits;
       const whatsappUrl = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(receiptMessage)}`;
-      popup.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(entry.receipt_no)}</title>
-        <style>body{font:16px system-ui,sans-serif;max-width:680px;margin:40px auto;padding:24px;color:#0f172a}.receipt{border:1px solid #cbd5e1;border-radius:16px;padding:28px}.muted{color:#64748b}.total{font-size:24px;font-weight:700;border-top:1px solid #e2e8f0;padding-top:16px}.actions{display:flex;gap:12px;margin:20px 0}.actions button,.actions a{padding:10px 14px;border:0;border-radius:8px;background:#0f766e;color:white;text-decoration:none;font:inherit;cursor:pointer}.row{display:flex;justify-content:space-between;padding:8px 0}.no-print{display:block}@media print{body{margin:0;padding:0}.receipt{border:0}.no-print{display:none}}</style>
-        <div class="receipt"><h1>${esc(societyName)}</h1><p class="muted">Payment receipt</p><p><strong>Receipt No:</strong> ${esc(entry.receipt_no)}</p><p><strong>Member:</strong> ${esc(member.name)}</p><p><strong>Period:</strong> ${esc(monthName)} ${month.year}</p><p><strong>Payment date:</strong> ${esc(entry.payment_date || "—")}</p>
-        <hr><div class="row"><span>Monthly share</span><strong>${esc(fmt(entry.share))}</strong></div><div class="row"><span>Principal repaid</span><strong>${esc(fmt(entry.repaid_amount))}</strong></div><div class="row"><span>Interest and fine</span><strong>${esc(fmt(Number(entry.interest || 0) + Number(entry.fine || 0)))}</strong></div>
-        <div class="row total"><span>Amount received</span><span>${esc(fmt(entry.paid_amount || entry.total_payable))}</span></div><p class="muted">Payment method: ${esc(entry.payment_method || "—")}</p><p>Thank you for your payment.</p></div>
-        <div class="actions no-print"><button onclick="window.print()">Print / Save PDF</button>${normalizedPhone.length >= 7 ? `<a href="${esc(whatsappUrl)}" target="_blank" rel="noopener">Share on WhatsApp</a>` : ""}</div></html>`);
+      const itemRows = [
+        [t("sharesCollected"), fmt(entry.share || 0)],
+        [t("principalRepaid"), fmt(entry.repaid_amount || 0)],
+        [t("intLbl"), fmt(entry.interest || 0)],
+      ];
+      if (Number(entry.fine || 0)) itemRows.push([t("fineLbl"), fmt(entry.fine)]);
+      if (Number(entry.opening_credit || 0)) itemRows.push([`${t("creditLbl")} (-)`, `-${fmt(entry.opening_credit)}`]);
+      if (Number(entry.opening_due || 0)) itemRows.push([`${t("dueLbl")} (+)`, fmt(entry.opening_due)]);
+      popup.document.write(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${esc(entry.receipt_no)} — ${esc(societyName)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Noto Sans Devanagari", Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 14px;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+    .wrap { max-width: 620px; margin: 0 auto; }
+    .receipt {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 32px rgba(15, 23, 42, 0.08);
+    }
+    .r-head {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+      color: #fff;
+      padding: 22px 26px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .r-head h1 { margin: 0; font-size: 21px; letter-spacing: -0.02em; }
+    .r-head .sub { margin-top: 3px; font-size: 12.5px; opacity: 0.88; }
+    .r-head .doc-label { margin-top: 8px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; opacity: 0.9; }
+    .paid-stamp {
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .r-body { padding: 22px 26px 24px; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 18px;
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+    .meta-item .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; font-weight: 600; }
+    .meta-item .val { font-size: 14px; font-weight: 600; color: #0f172a; margin-top: 2px; overflow-wrap: anywhere; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #64748b;
+      padding: 8px 0;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    th.r, td.r { text-align: right; }
+    td { padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+    tbody tr:last-child td { border-bottom: none; }
+    .total-box {
+      background: #ecfdf5;
+      border: 1px solid #99f6e4;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .total-box .lbl { font-size: 13px; font-weight: 700; color: #115e59; }
+    .total-box .amt { font-size: 26px; font-weight: 800; color: #0f766e; letter-spacing: -0.02em; }
+    .bal-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .bal-tile {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .bal-tile .lbl { font-size: 11px; color: #64748b; font-weight: 600; }
+    .bal-tile .val { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+    .r-foot {
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .sig-line { text-align: right; min-width: 140px; }
+    .sig-line .line { border-top: 1px solid #94a3b8; margin-bottom: 4px; height: 22px; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      min-height: 42px;
+    }
+    .btn-primary { background: #0f766e; color: #fff; }
+    .btn-primary:hover { background: #115e59; }
+    .btn-wa { background: #15803d; color: #fff; }
+    .btn-wa:hover { background: #166534; }
+    .btn-ghost { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    .btn-ghost:hover { background: #f8fafc; }
+    @media (max-width: 520px) {
+      body { padding: 14px 10px 28px; }
+      .r-head { padding: 18px 18px; flex-direction: column; }
+      .r-body { padding: 18px; }
+      .meta-grid, .bal-strip { grid-template-columns: 1fr; }
+      .total-box { flex-direction: column; align-items: flex-start; }
+      .actions { flex-direction: column-reverse; }
+      .actions .btn { width: 100%; }
+      .r-foot { flex-direction: column; align-items: flex-start; }
+      .sig-line { text-align: left; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .wrap { max-width: none; }
+      .receipt { border: 1px solid #94a3b8; border-radius: 8px; box-shadow: none; }
+      .actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="receipt">
+      <div class="r-head">
+        <div>
+          <h1>${esc(societyName)}</h1>
+          ${societySub ? `<div class="sub">${esc(societySub)}</div>` : ""}
+          <div class="doc-label">${lang === "mr" ? "अधिकृत पेमेंट पावती" : "Official Payment Receipt"}</div>
+        </div>
+        <div class="paid-stamp">${lang === "mr" ? "जमा" : "PAID"}</div>
+      </div>
+      <div class="r-body">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पावती क्रमांक" : "Receipt No"}</div><div class="val">${esc(entry.receipt_no)}</div></div>
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "कालावधी" : "Period"}</div><div class="val">${esc(monthName)} ${month.year}</div></div>
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "सभासदाचे नाव" : "Member Name"}</div><div class="val">${esc(entry.sr_no)}. ${esc(member.name)}</div></div>
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "मोबाईल" : "Phone"}</div><div class="val">${esc(member.phone || "—")}</div></div>
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पेमेंट तारीख" : "Payment Date"}</div><div class="val">${esc(entry.payment_date || "—")}</div></div>
+          <div class="meta-item"><div class="lbl">${lang === "mr" ? "पेमेंट पद्धत" : "Payment Method"}</div><div class="val">${esc(entry.payment_method || "—")}</div></div>
+        </div>
+
+        <table>
+          <thead><tr><th>${lang === "mr" ? "तपशील" : "Description"}</th><th class="r">${lang === "mr" ? "रक्कम" : "Amount"}</th></tr></thead>
+          <tbody>
+            ${itemRows.map(([lbl, val]) => `<tr><td>${esc(lbl)}</td><td class="r"><strong>${esc(val)}</strong></td></tr>`).join("")}
+          </tbody>
+        </table>
+
+        <div class="total-box">
+          <div class="lbl">${lang === "mr" ? "एकूण जमा रक्कम" : "Total Amount Received"}</div>
+          <div class="amt">${esc(fmt(paidAmt))}</div>
+        </div>
+
+        <div class="bal-strip">
+          <div class="bal-tile"><div class="lbl">${lang === "mr" ? "उर्वरित कर्ज बाकी" : "Remaining Loan Balance"}</div><div class="val">${esc(fmt(entry.closing_loan_balance || 0))}</div></div>
+          <div class="bal-tile"><div class="lbl">${lang === "mr" ? "एकूण जमा शेअर्स" : "Accumulated Total Share"}</div><div class="val">${esc(fmt(entry.total_share || 0))}</div></div>
+        </div>
+
+        <div class="r-foot">
+          <div>
+            <div><strong>${lang === "mr" ? "धन्यवाद!" : "Thank you for your payment."}</strong></div>
+            <div>${lang === "mr" ? "ही संगणकीकृत अधिकृत पावती आहे." : "This is a computer-generated society receipt."}</div>
+          </div>
+          <div class="sig-line">
+            <div class="line"></div>
+            <div>${lang === "mr" ? "खजिनदार स्वाक्षरी" : "Authorized Treasurer"}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn btn-ghost" onclick="window.close()">${lang === "mr" ? "बंद करा" : "Close"}</button>
+      ${normalizedPhone.length >= 7 ? `<a class="btn btn-wa" href="${esc(whatsappUrl)}" target="_blank" rel="noopener">${lang === "mr" ? "व्हॉट्सॲपवर पाठवा" : "Share on WhatsApp"}</a>` : ""}
+      <button type="button" class="btn btn-primary" onclick="window.print()">${lang === "mr" ? "प्रिंट / PDF जतन करा" : "Print / Save PDF"}</button>
+    </div>
+  </div>
+</body>
+</html>`);
       popup.document.close();
       if (needsReceiptRepair) {
         loadMonth(currentMonthId).catch((error) => toast(error.message || String(error)));

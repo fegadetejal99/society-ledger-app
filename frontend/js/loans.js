@@ -43,7 +43,7 @@
         fmt: fmt,
         esc: esc,
         lang: lang,
-        monthNames: lang === "en" ? MONTHS_EN : MONTHS_MR,
+        monthNames: getMonthNames(),
         societyId: activeSocietyId,
       };
     }
