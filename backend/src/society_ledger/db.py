@@ -16,6 +16,7 @@ from society_ledger.db_common import DEFAULT_SETTINGS, SCHEMA_SQL, utc_now
 from society_ledger.db_loans import LoanMethods
 from society_ledger.db_members import MemberMethods
 from society_ledger.db_months import MonthMethods
+from society_ledger.upi import validate_upi_id
 
 
 class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMethods, AuditMethods):
@@ -138,8 +139,25 @@ class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMe
         for key in ("whatsapp_template_en", "whatsapp_template_mr"):
             if key in updates and len(str(updates[key])) > 2000:
                 raise ValueError("WhatsApp templates must be 2,000 characters or fewer.")
+        normalized = dict(updates)
+        if "upi_id" in normalized:
+            normalized["upi_id"] = validate_upi_id(str(normalized["upi_id"]))
+        for bool_key in ("upi_enabled", "upi_include_amount"):
+            if bool_key in normalized:
+                val = str(normalized[bool_key]).strip().lower()
+                normalized[bool_key] = "0" if val in ("0", "false", "no", "off") else "1"
+        if "upi_payee_name" in normalized:
+            pn = str(normalized["upi_payee_name"]).strip()
+            if len(pn) > 80:
+                raise ValueError("UPI payee name must be 80 characters or fewer.")
+            normalized["upi_payee_name"] = pn
+        if "upi_note_prefix" in normalized:
+            np = str(normalized["upi_note_prefix"]).strip()
+            if len(np) > 40:
+                raise ValueError("UPI note prefix must be 40 characters or fewer.")
+            normalized["upi_note_prefix"] = np
         with self._connect() as conn:
-            for key, value in updates.items():
+            for key, value in normalized.items():
                 if key in allowed:
                     conn.execute(
                         "INSERT INTO settings (key, value) VALUES (?, ?) "

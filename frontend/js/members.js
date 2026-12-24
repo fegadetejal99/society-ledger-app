@@ -276,6 +276,79 @@
       if (interest) parts.push(`${fmt(interest)} int`);
       if (fine) parts.push(`${fmt(fine)} fine`);
       document.getElementById("entryFormulaHint").textContent = parts.join(" + ");
+      updateEntryUpiQr(total);
+    }
+
+    let currentEntryUpiUri = "";
+    function buildClientUpiUri(amount, note, ref) {
+      const s = currentSheet ? currentSheet.settings : {};
+      if (String(s.upi_enabled ?? "1") === "0") return "";
+      const upiId = String(s.upi_id || "").trim();
+      if (!upiId) return "";
+      const payee = (String(s.upi_payee_name || "").trim() || String(s.society_name || "Society")).slice(0, 80);
+      const includeAmt = String(s.upi_include_amount ?? "1") !== "0";
+      const prefix = String(s.upi_note_prefix || "").trim();
+      const rawNote = prefix && note ? `${prefix} ${note}` : (note || prefix);
+      const cleanNote = rawNote.replace(/[^a-zA-Z0-9 ._/#-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 50);
+      const cleanRef = String(ref || "").replace(/[^a-zA-Z0-9_-]+/g, "").slice(0, 35);
+      const parts = [`pa=${encodeURIComponent(upiId).replace(/%40/g, "@")}`, `pn=${encodeURIComponent(payee)}`, "cu=INR"];
+      if (includeAmt && amount > 0) parts.push(`am=${Number(amount).toFixed(2)}`);
+      if (cleanNote) parts.push(`tn=${encodeURIComponent(cleanNote)}`);
+      if (cleanRef) parts.push(`tr=${encodeURIComponent(cleanRef)}`);
+      return `upi://pay?${parts.join("&")}`;
+    }
+
+    function updateEntryUpiQr(totalPayable) {
+      const details = document.getElementById("entryUpiDetails");
+      if (!details || !currentSheet) return;
+      const s = currentSheet.settings || {};
+      const upiId = String(s.upi_id || "").trim();
+      const enabled = String(s.upi_enabled ?? "1") !== "0";
+      const entry = currentSheet.entries.find((x) => x.member_id === editingMemberId);
+      if (!enabled || !upiId || !entry) {
+        details.classList.add("hidden");
+        currentEntryUpiUri = "";
+        return;
+      }
+      const priorPaid = getCurrentPriorPaid();
+      const remaining = Math.max(0, Number(totalPayable || 0) - priorPaid);
+      if (remaining <= 0 && entry.paid_status === "PAID") {
+        details.classList.add("hidden");
+        currentEntryUpiUri = "";
+        return;
+      }
+      const m = currentSheet.month;
+      const shortMonth = (MONTHS_BY_LANG.en[m.month] || "").slice(0, 3);
+      const note = `${shortMonth} ${m.year} M${entry.sr_no || entry.member_id}`.trim();
+      const ref = `SOC-${m.year}${String(m.month).padStart(2, "0")}-M${entry.member_id}`;
+      currentEntryUpiUri = buildClientUpiUri(remaining, note, ref);
+      const params = new URLSearchParams({
+        ...Object.fromEntries(new URLSearchParams(societyQuery())),
+        note,
+        ref,
+        size: "136",
+      });
+      if (remaining > 0) params.set("amount", String(remaining));
+      document.getElementById("entryUpiQrImg").src = `${API_BASE}/api/upi/qr.svg?${params.toString()}`;
+      document.getElementById("entryUpiIdText").textContent = upiId;
+      document.getElementById("entryUpiAmountText").textContent = remaining > 0
+        ? `Remaining due: ${fmt(remaining)}`
+        : "Scan to pay";
+      document.getElementById("entryUpiOpenBtn").href = currentEntryUpiUri;
+      details.classList.remove("hidden");
+    }
+
+    async function copyEntryUpiId() {
+      const upiId = currentSheet && currentSheet.settings ? (currentSheet.settings.upi_id || "") : "";
+      if (!upiId) return;
+      await navigator.clipboard.writeText(upiId);
+      toast("UPI ID copied");
+    }
+
+    async function copyEntryUpiLink() {
+      if (!currentEntryUpiUri) return;
+      await navigator.clipboard.writeText(currentEntryUpiUri);
+      toast("UPI link copied");
     }
 
     function showEntryError(msg) {

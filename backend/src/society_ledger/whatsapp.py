@@ -6,6 +6,7 @@ import re
 from typing import Any
 from urllib.parse import quote
 
+from society_ledger.upi import build_upi_uri, is_upi_configured
 from society_ledger.whatsapp_locales import (
     TranslationPackRegistry,
     default_whatsapp_locales,
@@ -75,6 +76,18 @@ def _build_member_whatsapp_text(
     loan_balance = int(entry.get("closing_loan_balance") or 0)
     loan_repayment = int(entry.get("repaid_amount") or 0)
     paid_amount = int(entry.get("paid_amount") or 0)
+    remaining_due = max(0, int(entry.get("total_payable") or 0) - paid_amount)
+    upi_id = str(settings.get("upi_id") or "").strip() if is_upi_configured(settings) else ""
+    upi_uri = (
+        build_upi_uri(
+            settings,
+            amount=remaining_due if remaining_due > 0 else None,
+            note=f"{MONTH_NAMES_EN[month['month']][:3]} {month['year']} M{entry.get('sr_no') or entry.get('member_id')}",
+            ref=f"SOC-{month['year']}{month['month']:02d}-M{entry.get('member_id')}",
+        )
+        if (upi_id and not is_paid)
+        else ""
+    )
 
     detail_fields = (
         (pack["share"], entry.get("share")),
@@ -108,6 +121,8 @@ def _build_member_whatsapp_text(
             "due_date": f"{due_day} {month_name} {month['year']}",
             "footer": footer if not is_paid else "",
             "status": pack["status_paid"] if is_paid else pack["status_unpaid"],
+            "upi_id": upi_id if not is_paid else "",
+            "upi_link": upi_uri,
         }
         return re.sub(
             r"\{([a-z_]+)\}",
@@ -140,6 +155,10 @@ def _build_member_whatsapp_text(
         if loan_balance and not loan_repayment:
             lines.append(pack["loan_prompt_now"])
         lines.extend(["", f"*{pack['due_date'].format(day=due_day, month=month_name, year=month['year'])}*"])
+        if upi_id:
+            lines.extend(["", f"- {pack['upi_id_label']}: {upi_id}"])
+            if upi_uri:
+                lines.append(f"{pack['upi_pay_link_label']}: {upi_uri}")
         if footer:
             lines.extend(["", footer])
     return "\n".join(lines)
@@ -221,9 +240,12 @@ def build_whatsapp_messages(
             member_id = int(loan["member_id"])
             disbursed_loan_amounts[member_id] = disbursed_loan_amounts.get(member_id, 0) + int(loan["amount"])
 
+    upi_ready = is_upi_configured(settings)
     payload: dict[str, Any] = {
         "country_code": country_code,
         "languages": registry.list_languages(),
+        "upi_enabled": upi_ready,
+        "upi_id": str(settings.get("upi_id") or "").strip() if upi_ready else "",
     }
     for code in codes:
         rem = _build_group_reminder(sheet, code, registry=registry)
@@ -242,6 +264,17 @@ def build_whatsapp_messages(
             "closing_loan_balance": int(e.get("closing_loan_balance") or 0)
             + disbursed_loan_amounts.get(int(e["member_id"]), 0),
         }
+        rem_due = max(0, int(e.get("total_payable") or 0) - int(e.get("paid_amount") or 0))
+        member_upi_uri = (
+            build_upi_uri(
+                settings,
+                amount=rem_due if rem_due > 0 else None,
+                note=f"{MONTH_NAMES_EN[month['month']][:3]} {month['year']} M{e.get('sr_no') or e.get('member_id')}",
+                ref=f"SOC-{month['year']}{month['month']:02d}-M{e.get('member_id')}",
+            )
+            if (upi_ready and e["paid_status"] != "PAID")
+            else ""
+        )
         member_payload: dict[str, Any] = {
             "member_id": e["member_id"],
             "sr_no": e["sr_no"],
@@ -250,6 +283,8 @@ def build_whatsapp_messages(
             "normalized_phone": norm_phone,
             "paid_status": e["paid_status"],
             "total_payable": e["total_payable"],
+            "remaining_due": rem_due,
+            "upi_uri": member_upi_uri,
         }
         for code in codes:
             msg = _build_member_whatsapp_text(message_entry, month, settings, lang=code, registry=registry)

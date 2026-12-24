@@ -50,6 +50,23 @@
       </div>
       <div class="muted" id="entryBalanceHint" style="margin:-6px 0 12px;"></div>
 
+      <!-- Scan & Pay UPI QR (shown when UPI is configured for this society) -->
+      <details id="entryUpiDetails" class="upi-collapsible hidden">
+        <summary>Scan &amp; Pay via UPI (QR Code)</summary>
+        <div class="upi-inline-card">
+          <img id="entryUpiQrImg" class="upi-qr-img" alt="UPI QR code" width="128" height="128" />
+          <div class="upi-inline-meta">
+            <div class="upi-inline-id" id="entryUpiIdText"></div>
+            <div class="muted" id="entryUpiAmountText"></div>
+            <div class="upi-inline-actions">
+              <button type="button" class="btn-ghost btn-sm" onclick="copyEntryUpiId()">Copy UPI ID</button>
+              <button type="button" class="btn-ghost btn-sm" onclick="copyEntryUpiLink()">Copy Link</button>
+              <a id="entryUpiOpenBtn" class="btn-primary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" href="#">Open UPI App</a>
+            </div>
+          </div>
+        </div>
+      </details>
+
       <!-- Rarely edited fields tucked neatly out of the way -->
       <details id="entryMoreDetails" style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);">More options (loan balance, fine, credit/due, remark)</summary>
@@ -256,6 +273,18 @@
           <textarea id="memberWhatsappMessage" rows="9" style="width:100%;"></textarea>
         </label>
       </div>
+      <div id="memberWhatsappUpiBox" class="upi-inline-card hidden" style="margin-top:10px;">
+        <img id="memberWhatsappUpiQrImg" class="upi-qr-img" alt="Member UPI QR code" width="112" height="112" />
+        <div class="upi-inline-meta">
+          <div style="font-size:12px;font-weight:700;color:var(--accent-dark);">UPI Payment QR</div>
+          <div class="upi-inline-id" id="memberWhatsappUpiIdText"></div>
+          <div class="muted" id="memberWhatsappUpiAmountText"></div>
+          <div class="upi-inline-actions">
+            <button type="button" class="btn-ghost btn-sm" onclick="copyMemberWhatsappUpiLink()">Copy UPI Link</button>
+            <a id="memberWhatsappUpiOpenBtn" class="btn-ghost btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" href="#">Open UPI</a>
+          </div>
+        </div>
+      </div>
       <p class="muted" id="memberWhatsappNote" style="margin-bottom:0;">WhatsApp opens with this message filled in. Tap Send in WhatsApp to deliver it.</p>
       <div class="modal-foot">
         <button class="btn-ghost" onclick="closeModal('memberWhatsappModal')">Cancel</button>
@@ -371,6 +400,30 @@
         <p class="muted field full" style="margin:0;">Template fields: {society}, {member}, {month}, {year}, {payment_details}, {loan_balance}, {loan_prompt}, {due_date}, {footer}, {status}. Leave blank to use the standard formatted message.</p>
         <label class="field">Remind before due date (days)<input id="sReminderDays" type="number" min="0" max="31" /></label>
       </div>
+
+      <fieldset class="upi-settings-section">
+        <legend>UPI Payments &amp; QR Code</legend>
+        <div class="upi-check-row">
+          <label class="upi-check"><input id="sUpiEnabled" type="checkbox" checked onchange="scheduleSettingsUpiPreview()" /> <span>Enable UPI QR &amp; payment links</span></label>
+          <label class="upi-check"><input id="sUpiIncludeAmount" type="checkbox" checked onchange="scheduleSettingsUpiPreview()" /> <span>Prefill exact due amount in QR &amp; links</span></label>
+        </div>
+        <div class="form-grid" style="margin-top:10px;margin-bottom:8px;">
+          <label class="field">UPI ID (VPA)<input id="sUpiId" placeholder="e.g. mysociety@okaxis" autocomplete="off" oninput="scheduleSettingsUpiPreview()" /></label>
+          <label class="field">Payee Name (optional)<input id="sUpiPayeeName" maxlength="80" placeholder="Defaults to society name" oninput="scheduleSettingsUpiPreview()" /></label>
+          <label class="field full">Transaction Note Prefix (optional)<input id="sUpiNotePrefix" maxlength="40" placeholder="e.g. Society Share" oninput="scheduleSettingsUpiPreview()" /></label>
+        </div>
+        <div id="settingsUpiPreview" class="upi-preview-card hidden">
+          <img id="settingsUpiQrImg" class="upi-qr-img" alt="Society UPI QR Preview" width="112" height="112" />
+          <div class="upi-inline-meta">
+            <div style="font-size:12px;font-weight:700;color:var(--accent-dark);">Live QR Preview</div>
+            <div class="upi-inline-id" id="settingsUpiPreviewText"></div>
+            <div class="muted" style="font-size:11.5px;">Used in Record Share, WhatsApp reminders, Member Passbook, and Reports.</div>
+          </div>
+        </div>
+        <p class="muted" style="margin:6px 0 0;font-size:11.5px;">Tip: Personal UPI IDs work for live QR scanning; a Business/Merchant UPI ID avoids amount limits on gallery-imported QRs above ₹2,000.</p>
+      </fieldset>
+
+      <div id="settingsError" class="onboarding-error hidden" role="alert" style="margin:10px 0 0;"></div>
       <div class="modal-foot">
         <button class="btn-ghost" onclick="closeModal('settingsModal')">Cancel</button>
         <button class="btn-primary" onclick="saveSettings()">Save Settings</button>

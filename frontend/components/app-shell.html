@@ -192,6 +192,14 @@
               <span id="wLabelFooter">Reminder Footer (optional)</span>
               <input id="wReminderFooter" placeholder="Please submit your payment before the due date." />
             </label>
+            <label class="field">
+              <span id="wLabelUpiId">UPI ID (optional)</span>
+              <input id="wUpiId" placeholder="e.g. mysociety@okaxis" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span id="wLabelUpiPayee">UPI Payee Name (optional)</span>
+              <input id="wUpiPayeeName" maxlength="80" placeholder="Defaults to society name" />
+            </label>
           </div>
           <div class="wizard-foot spread">
             <button type="button" class="btn-ghost" onclick="goWelcomeStep(2)" id="wBackToStep2Btn">← Back</button>

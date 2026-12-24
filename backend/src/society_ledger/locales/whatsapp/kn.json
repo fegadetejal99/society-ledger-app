@@ -49,5 +49,7 @@
   "sum_opening": "ಆರಂಭಿಕ ನಗದು",
   "sum_available": "ಒಟ್ಟು ಲಭ್ಯ",
   "sum_loans": "ನೀಡಿದ ಸಾಲಗಳು",
-  "sum_closing": "ಅಂತಿಮ ಬಾಕಿ"
+  "sum_closing": "ಅಂತಿಮ ಬಾಕಿ",
+  "upi_id_label": "UPI ಐಡಿ",
+  "upi_pay_link_label": "UPI ಮೂಲಕ ಪಾವತಿಸಿ"
 }

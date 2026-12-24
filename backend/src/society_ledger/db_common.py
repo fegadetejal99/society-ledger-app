@@ -116,6 +116,11 @@ DEFAULT_SETTINGS = {
     "whatsapp_template_en": "",
     "whatsapp_template_mr": "",
     "reminder_days_before_due": "5",
+    "upi_enabled": "1",
+    "upi_id": "",
+    "upi_payee_name": "",
+    "upi_note_prefix": "",
+    "upi_include_amount": "1",
 }
 
 def utc_now() -> str:

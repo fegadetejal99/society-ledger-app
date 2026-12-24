@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import quote
 
 from society_ledger.db import SocietyDB
+from society_ledger.upi import build_upi_uri, is_upi_configured, render_qr_svg
 from society_ledger.whatsapp import MONTH_NAMES_EN
 
 
@@ -89,6 +90,25 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False, society_i
             f"<div class='rrow'><span>Reconciliation note</span><span>{_html_escape(m.get('reconciliation_note') or '—')}</span></div>"
         )
     auto_print_js = "window.addEventListener('load', () => setTimeout(() => window.print(), 250));" if auto_print else ""
+
+    upi_report_box = ""
+    if is_upi_configured(s):
+        rep_uri = build_upi_uri(s, amount=None, note=f"{MONTH_NAMES_EN[m['month']][:3]} {m['year']}")
+        if rep_uri:
+            rep_svg = render_qr_svg(rep_uri, size=104)
+            payee_lbl = _html_escape(s.get("upi_payee_name") or name)
+            upi_id_lbl = _html_escape(s.get("upi_id", ""))
+            upi_report_box = (
+                f"<div class='upi-strip'>"
+                f"<div class='upi-qr'>{rep_svg}</div>"
+                f"<div class='upi-meta'>"
+                f"<div class='upi-title'>Pay via UPI</div>"
+                f"<div class='upi-payee'>{payee_lbl}</div>"
+                f"<div class='upi-id'>{upi_id_lbl}</div>"
+                f"<a class='upi-btn' href='{_html_escape(rep_uri)}'>Open UPI App</a>"
+                f"</div>"
+                f"</div>"
+            )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -203,6 +223,12 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False, society_i
     .rrow {{ display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed #e2e8f0; }}
     .rrow.final {{ border-bottom: none; border-top: 2px solid #0f766e; font-weight: 800; font-size: 15px; color: #0f766e; padding-top: 9px; margin-top: 4px; }}
     .foot {{ margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    .upi-strip {{ margin-top: 14px; border: 1px solid #99f6e4; background: #f0fdfa; border-radius: 10px; padding: 10px 14px; display: inline-flex; align-items: center; gap: 14px; }}
+    .upi-qr svg {{ display: block; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }}
+    .upi-title {{ font-size: 12px; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: 0.05em; }}
+    .upi-payee {{ font-size: 13px; font-weight: 700; color: #0f172a; margin-top: 2px; }}
+    .upi-id {{ font-size: 12.5px; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }}
+    .upi-btn {{ display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 6px; background: #0f766e; color: #fff; text-decoration: none; font-size: 11.5px; font-weight: 600; }}
     .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
     @media screen and (max-width: 900px) {{
       .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
@@ -236,6 +262,9 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False, society_i
       .rrow {{ font-size: 9.5px; padding: 2px 0; }}
       .rrow.final {{ font-size: 11px; padding-top: 4px; }}
       .foot {{ font-size: 8.5px; margin-top: 6px; padding-top: 4px; }}
+      .upi-btn {{ display: none !important; }}
+      .upi-strip {{ padding: 6px 8px; margin-top: 8px; gap: 8px; }}
+      .upi-qr svg {{ width: 72px; height: 72px; }}
       .table-scroll {{ overflow: visible; }}
     }}
   </style>
@@ -308,6 +337,8 @@ def build_report_html(sheet: dict[str, Any], auto_print: bool = False, society_i
       </div>
       {loans_section}
     </div>
+
+    {upi_report_box}
 
     <div class="foot">
       <span>Paid: {summary['paid_members']} · Pending: {summary['unpaid_members']}</span>
@@ -501,6 +532,34 @@ def build_member_passbook_html(
     status_label = "Active Member" if member.get("active", 1) else "Exited / Settled"
     status_cls = "paid" if member.get("active", 1) else "pending"
 
+    passbook_upi_card = ""
+    if is_upi_configured(settings) and member.get("active", 1):
+        pending_amt = 0
+        note_str = f"M{int(member['sr_no'])}"
+        ref_str = f"SOC-M{int(member['id'])}"
+        if latest and latest.get("paid_status") != "PAID":
+            pending_amt = max(0, int(latest.get("total_payable") or 0) - int(latest.get("paid_amount") or 0))
+            note_str = f"{MONTH_NAMES_EN[latest['month']][:3]} {latest['year']} M{int(member['sr_no'])}"
+            ref_str = f"SOC-{latest['year']}{latest['month']:02d}-M{int(member['id'])}"
+        pb_uri = build_upi_uri(settings, amount=pending_amt if pending_amt > 0 else None, note=note_str, ref=ref_str)
+        if pb_uri:
+            pb_svg = render_qr_svg(pb_uri, size=116)
+            pb_payee = _html_escape(settings.get("upi_payee_name") or society)
+            pb_upi_id = _html_escape(settings.get("upi_id", ""))
+            amt_line = f"<div style='font-size:13px;font-weight:700;color:#0f766e;margin-top:4px;'>Pending due: {money(pending_amt)}</div>" if pending_amt > 0 else ""
+            passbook_upi_card = (
+                f"<div class='upi-card'>"
+                f"<div class='upi-qr'>{pb_svg}</div>"
+                f"<div>"
+                f"<div class='upi-kicker'>Scan &amp; Pay via UPI</div>"
+                f"<div style='font-size:14px;font-weight:700;margin-top:2px;'>{pb_payee}</div>"
+                f"<div class='upi-code'>{pb_upi_id}</div>"
+                f"{amt_line}"
+                f"<a class='upi-pay-btn' href='{_html_escape(pb_uri)}'>Open UPI App</a>"
+                f"</div>"
+                f"</div>"
+            )
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -544,6 +603,11 @@ def build_member_passbook_html(
     .badge.pending {{ background: #fef3c7; color: #b45309; }}
     .muted {{ color: #64748b; }}
     .foot {{ margin-top: 18px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }}
+    .upi-card {{ margin-top: 18px; padding: 14px 16px; border: 1px solid #99f6e4; background: #f0fdfa; border-radius: 12px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }}
+    .upi-qr svg {{ display: block; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }}
+    .upi-kicker {{ font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #0f766e; }}
+    .upi-code {{ font-size: 13px; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }}
+    .upi-pay-btn {{ display: inline-block; margin-top: 8px; padding: 7px 14px; border-radius: 8px; background: #0f766e; color: #fff; text-decoration: none; font-size: 12.5px; font-weight: 600; }}
     @media screen and (max-width: 720px) {{
       .kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
       .hero-right {{ text-align: left; }}
@@ -554,6 +618,7 @@ def build_member_passbook_html(
       .toolbar {{ display: none !important; }}
       .wrap {{ width: 100%; max-width: none; margin: 0; }}
       .card {{ border: none; box-shadow: none; }}
+      .upi-pay-btn {{ display: none !important; }}
       .table-scroll {{ overflow: visible; }}
       th, td {{ padding: 4px 6px; font-size: 9.5px; }}
     }}
@@ -609,6 +674,7 @@ def build_member_passbook_html(
             <tbody>{loan_rows}</tbody>
           </table>
         </div>
+        {passbook_upi_card}
         <div class="foot">
           <span>Read-only member copy generated by {_html_escape(society)}.</span>
           <span>Tip: Share this link or use Print / Save PDF for WhatsApp.</span>
@@ -699,10 +765,16 @@ def build_all_reports_html(db: SocietyDB, auto_print: bool = False, society_id: 
     .rrow {{ display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed #e2e8f0; }}
     .rrow.final {{ border-bottom: none; border-top: 2px solid #0f766e; font-weight: 800; font-size: 15px; color: #0f766e; padding-top: 9px; margin-top: 4px; }}
     .foot {{ margin-top: 14px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }}
+    .upi-strip {{ margin-top: 14px; border: 1px solid #99f6e4; background: #f0fdfa; border-radius: 10px; padding: 10px 14px; display: inline-flex; align-items: center; gap: 14px; }}
+    .upi-qr svg {{ display: block; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }}
+    .upi-title {{ font-size: 12px; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: 0.05em; }}
+    .upi-payee {{ font-size: 13px; font-weight: 700; color: #0f172a; margin-top: 2px; }}
+    .upi-id {{ font-size: 12.5px; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }}
+    .upi-btn {{ display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 6px; background: #0f766e; color: #fff; text-decoration: none; font-size: 11.5px; font-weight: 600; }}
     .table-scroll {{ width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }}
     @media screen and (max-width: 900px) {{ .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} .bottom-grid {{ grid-template-columns: 1fr; }} }}
     @media screen and (max-width: 680px) {{ .toolbar {{ padding: 10px 12px; }} .page {{ width: calc(100% - 16px); margin: 10px auto; padding: 14px; }} .report-header {{ flex-direction: column; align-items: flex-start; }} .report-header .meta {{ text-align: left; }} .foot {{ flex-direction: column; }} }}
-    @media print {{ body {{ background: #fff; font-size: 10px; }} .toolbar {{ display: none !important; }} .page {{ width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border: none; border-radius: 0; }} .page-break {{ page-break-after: always; }} table {{ font-size: 8.5px; }} th, td {{ padding: 2.5px 4px; border-color: #cbd5e1; }} .kpi-tile {{ padding: 5px 8px; }} .kpi-tile .val {{ font-size: 12px; }} .table-scroll {{ overflow: visible; }} }}
+    @media print {{ body {{ background: #fff; font-size: 10px; }} .toolbar {{ display: none !important; }} .page {{ width: 100%; max-width: none; margin: 0; padding: 0; box-shadow: none; border: none; border-radius: 0; }} .page-break {{ page-break-after: always; }} table {{ font-size: 8.5px; }} th, td {{ padding: 2.5px 4px; border-color: #cbd5e1; }} .kpi-tile {{ padding: 5px 8px; }} .kpi-tile .val {{ font-size: 12px; }} .upi-btn {{ display: none !important; }} .table-scroll {{ overflow: visible; }} }}
   </style>
 </head>
 <body>
