@@ -647,6 +647,10 @@
       }
     }
 
+    function openMemberPassbook(memberId) {
+      window.open(`${API_BASE}/passbook/${memberId}?${societyQuery()}`, "_blank", "noopener");
+    }
+
     function openMemberStatement(memberId) {
       const from = document.getElementById("statementFrom").value;
       const to = document.getElementById("statementTo").value;

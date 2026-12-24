@@ -155,6 +155,45 @@
       updateWelcomePreview();
     }
 
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    async function importWizardMembersFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById("welcomeError").classList.add("hidden");
+      try {
+        const buffer = await file.arrayBuffer();
+        const result = await api("/api/import/parse", {
+          method: "POST",
+          body: JSON.stringify({
+            filename: file.name,
+            content_base64: arrayBufferToBase64(buffer),
+          }),
+        });
+        const imported = result.members || [];
+        if (!imported.length) {
+          showWelcomeError("No member rows were found in that file.");
+          return;
+        }
+        imported.forEach((m) => wizardMembers.push({ name: m.name, phone: m.phone || "" }));
+        toast(`Imported ${imported.length} member(s) from ${file.name}`);
+        renderWizardMembers();
+        updateWelcomePreview();
+      } catch (err) {
+        showWelcomeError(err.message || "Could not import file.");
+      } finally {
+        input.value = "";
+      }
+    }
+
     function removeWizardMember(index) {
       wizardMembers.splice(index, 1);
       renderWizardMembers();

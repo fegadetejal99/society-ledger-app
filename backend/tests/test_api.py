@@ -1193,3 +1193,74 @@ def test_whatsapp_translation_registry_discovers_new_json_without_code_changes(t
     # New greeting loaded from gu.json, missing keys safely fall back to en.json
     assert "નમસ્તે Kiran," in msg
     assert "Share: *₹1,000*" in msg
+
+
+def test_passbook_and_excel_csv_import_export_roundtrip(tmp_path):
+    import base64
+    from society_ledger.spreadsheet import build_xlsx_bytes, parse_members_spreadsheet
+
+    # 1. Pure-stdlib .xlsx write -> parse round-trip
+    xlsx_bytes = build_xlsx_bytes(
+        ["Sr No", "Member Name", "Phone"],
+        [[1, "Anita Rao", 9876543210], [2, "Vikram Shah", "9123456789"], ["TOTAL", "", ""]],
+        sheet_name="Members",
+    )
+    parsed_xlsx = parse_members_spreadsheet("members.xlsx", xlsx_bytes)
+    assert parsed_xlsx["members"] == [
+        {"name": "Anita Rao", "phone": "9876543210"},
+        {"name": "Vikram Shah", "phone": "9123456789"},
+    ]
+
+    # 2. CSV import parsing (with UTF-8 BOM and headerless fallback)
+    csv_bytes = "\ufeffName,Mobile\nMeera Patel,9800011122\nRohan Das,\n".encode("utf-8")
+    parsed_csv = parse_members_spreadsheet("list.csv", csv_bytes)
+    assert parsed_csv["members"] == [
+        {"name": "Meera Patel", "phone": "9800011122"},
+        {"name": "Rohan Das", "phone": ""},
+    ]
+
+    # 3. Live API: import/parse, export .xlsx (month + all), and /passbook/<id>
+    db_file = tmp_path / "features.db"
+    server = create_server(db_file, host="127.0.0.1", port=0, enable_auto_backup=False)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        code, imp_body = _req(
+            f"{base}/api/import/parse",
+            "POST",
+            {"filename": "members.xlsx", "content_base64": base64.b64encode(xlsx_bytes).decode("ascii")},
+        )
+        assert code == 200
+        assert len(json.loads(imp_body)["members"]) == 2
+
+        mb = json.loads(_req(f"{base}/api/members", "POST", {"name": "Passbook Member", "phone": "9876543210"})[1])
+        month = json.loads(_req(f"{base}/api/months", "POST", {"year": 2026, "month": 12, "opening_cash": 50000})[1])
+        _req(
+            f"{base}/api/months/{month['id']}/entries/{mb['id']}",
+            "PUT",
+            {"share": 1000, "opening_loan_balance": 10000, "repaid_amount": 500, "total_share": 12000, "paid_amount": 1600},
+        )
+        _req(f"{base}/api/months/{month['id']}/loans", "POST", {"member_id": mb["id"], "amount": 10000, "purpose": "Education", "status": "DISBURSED"})
+
+        # Passbook HTML check
+        code, pb_html = _req(f"{base}/passbook/{mb['id']}")
+        assert code == 200
+        assert "READ-ONLY PASSBOOK" in pb_html
+        assert "Passbook Member" in pb_html
+        assert "12,000" in pb_html
+        assert "Education" in pb_html
+
+        # Month & archive .xlsx downloads return valid zip/OpenXML signature (PK\x03\x04)
+        for route in (f"/api/months/{month['id']}/export.xlsx", "/api/export/all.xlsx"):
+            with urllib.request.urlopen(f"{base}{route}") as resp:
+                assert resp.status == 200
+                assert "spreadsheetml.sheet" in resp.headers.get("Content-Type", "")
+                blob = resp.read()
+                assert blob[:4] == b"PK\x03\x04"
+                parsed_out = parse_members_spreadsheet("out.xlsx", blob)
+                assert any(row["name"] == "Passbook Member" for row in parsed_out["members"])
+    finally:
+        server.shutdown()
+        server.server_close()
