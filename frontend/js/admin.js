@@ -1,10 +1,11 @@
     async function openBackupsModal() {
       const list = await api("/api/backups");
       document.getElementById("backupsList").innerHTML = list.length
-        ? `<div class="table-scroll"><table><thead><tr><th>Snapshot</th><th>Reason</th><th class="r">Size</th><th class="r">Actions</th></tr></thead><tbody>` +
-          list.map((b) => `<tr><td><code style="font-size:12px;word-break:break-all;">${esc(b.filename)}</code></td><td><span class="note-badge">${esc(b.reason)}</span></td><td class="r" style="white-space:nowrap;">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">↓</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">✕</button></td></tr>`).join("") +
+        ? `<div class="table-scroll"><table data-sortable data-sort-key="backups"><thead><tr><th data-sort-type="text" tabindex="0">Snapshot</th><th data-sort-type="text" tabindex="0">Reason</th><th class="r" data-sort-type="number" tabindex="0">Size</th><th class="r">Actions</th></tr></thead><tbody>` +
+          list.map((b) => `<tr><td data-sort-value="${esc(b.filename)}"><code style="font-size:12px;word-break:break-all;">${esc(b.filename)}</code></td><td data-sort-value="${esc(b.reason)}"><span class="note-badge">${esc(b.reason)}</span></td><td class="r" data-sort-value="${b.size_bytes}" style="white-space:nowrap;">${Math.max(1, Math.round(b.size_bytes/1024))} KB</td><td class="r" style="white-space:nowrap;"><button class="btn-primary btn-sm" onclick="restoreBackup('${esc(b.filename)}')">Restore</button> <button class="btn-ghost btn-sm" onclick="window.location='${API_BASE}/api/backups/${encodeURIComponent(b.filename)}/download?${societyQuery()}'">↓</button> <button class="btn-danger btn-sm" onclick="deleteBackup('${esc(b.filename)}')">✕</button></td></tr>`).join("") +
           `</tbody></table></div>`
         : `<div class="muted">No backups yet.</div>`;
+      restoreTableSort(document.querySelector("#backupsList table[data-sort-key='backups']"));
       openModal("backupsModal");
     }
 
@@ -13,12 +14,13 @@
         const events = await api("/api/audit?limit=200");
         document.getElementById("auditModalTitle").textContent = t("auditHistory");
         document.getElementById("auditHistoryBody").innerHTML = events.length
-          ? `<div class="table-scroll"><table><thead><tr><th>${t("auditWhen")}</th><th>${t("auditActor")}</th><th>${t("auditAction")}</th><th>Record</th><th>Details</th></tr></thead><tbody>${events.map((event) => {
+          ? `<div class="table-scroll"><table data-sortable data-sort-key="audit-history"><thead><tr><th data-sort-type="date" tabindex="0">${t("auditWhen")}</th><th data-sort-type="text" tabindex="0">${t("auditActor")}</th><th data-sort-type="text" tabindex="0">${t("auditAction")}</th><th data-sort-type="text" tabindex="0">Record</th><th>Details</th></tr></thead><tbody>${events.map((event) => {
             const before = event.old_value ? esc(JSON.stringify(event.old_value, null, 2)) : "—";
             const after = event.new_value ? esc(JSON.stringify(event.new_value, null, 2)) : "—";
-            return `<tr><td>${esc(new Date(event.created_at).toLocaleString())}</td><td>${esc(event.actor)}</td><td>${esc(event.action)} ${esc(event.entity_type)}</td><td>${esc(event.entity_label)}</td><td><details><summary>${t("before")} / ${t("after")}</summary><pre>${t("before")}: ${before}\n${t("after")}: ${after}</pre></details></td></tr>`;
+            return `<tr><td data-sort-value="${esc(event.created_at)}">${esc(new Date(event.created_at).toLocaleString())}</td><td data-sort-value="${esc(event.actor)}">${esc(event.actor)}</td><td data-sort-value="${esc(`${event.action} ${event.entity_type}`)}">${esc(event.action)} ${esc(event.entity_type)}</td><td data-sort-value="${esc(event.entity_label)}">${esc(event.entity_label)}</td><td><details><summary>${t("before")} / ${t("after")}</summary><pre>${t("before")}: ${before}\n${t("after")}: ${after}</pre></details></td></tr>`;
           }).join("")}</tbody></table></div>`
           : `<div class="muted">${t("noAuditEvents")}</div>`;
+        restoreTableSort(document.querySelector("#auditHistoryBody table[data-sort-key='audit-history']"));
         openModal("auditModal");
       } catch (error) {
         toast(error.message);

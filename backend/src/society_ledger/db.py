@@ -59,9 +59,17 @@ class SocietyDB(MemberMethods, EntryMethods, MonthMethods, LoanMethods, BackupMe
                 ("actual_closing_bank", "INTEGER"),
                 ("reconciliation_note", "TEXT DEFAULT ''"),
                 ("reconciled_at", "TEXT DEFAULT ''"),
+                ("rollover_source_month_id", "INTEGER"),
             ):
                 if col_name not in month_cols:
                     conn.execute(f"ALTER TABLE months ADD COLUMN {col_name} {col_def}")
+            conn.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_months_rollover_source
+                ON months(rollover_source_month_id)
+                WHERE rollover_source_month_id IS NOT NULL
+                """
+            )
             conn.execute(
                 """
                 UPDATE ledger_entries

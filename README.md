@@ -34,7 +34,7 @@ society-ledger-app/
 - **Payment entry limit:** amount received is capped at the member share plus outstanding loan principal and monthly interest; principal repayment cannot exceed the outstanding balance.
 - **Cash/bank reconciliation:** record actual closing cash and bank balances, review the variance against the ledger, add a note, and close the month. Reconciled totals carry into the next month.
 - **Receipt-based cash totals:** only amounts actually recorded as paid increase collections and closing cash; pending monthly dues do not count as cash received.
-- **Flexible month rollover:** choose the year and month to start while closing; if the ledger is behind, the next calendar month is suggested. Balances carry to that period and skipped months are not created.
+- **Flexible month rollover:** choose the year and month to start while closing; if the ledger is behind, the next calendar month is suggested. Balances carry to that period and skipped months are not created. An untouched latest rollover can be undone after confirmation.
 - **Payment and loan audit history:** review timestamped before/after changes and whether the operation was made by an unlocked PIN treasurer or a local operator.
 - **Loan repayment schedules:** estimate principal and interest installments, projected payoff, and overdue totals for fixed-term loans.
 - **Member statements:** print or save a selected-period statement containing contributions, repayments, fines, receipts, and loans.

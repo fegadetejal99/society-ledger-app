@@ -222,6 +222,7 @@ class GetRoutes:
             if not sheet:
                 self._send_json(404, {"error": "Month not found"})
                 return
+            sheet["can_undo_rollover"] = db.can_undo_rollover(int(parts[2]))
             self._send_json(200, sheet)
             return
 

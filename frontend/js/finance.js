@@ -112,3 +112,47 @@
         confirmButton.disabled = false;
       }
     }
+
+    function openUndoRolloverModal() {
+      if (!currentSheet.can_undo_rollover) return;
+      const target = currentSheet.month;
+      const source = months.find((month) => Number(month.id) === Number(target.rollover_source_month_id));
+      if (!source) {
+        toast(t("undoRolloverSourceMissing"));
+        return;
+      }
+      const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      document.getElementById("undoRolloverModalTitle").textContent = t("undoRolloverTitle");
+      document.getElementById("undoRolloverSourceLabel").textContent = t("undoRolloverSourceLabel");
+      document.getElementById("undoRolloverSourceMonth").textContent =
+        `${monthNames[source.month]} ${source.year}`;
+      document.getElementById("undoRolloverTargetLabel").textContent = t("undoRolloverTargetLabel");
+      document.getElementById("undoRolloverTargetMonth").textContent =
+        `${monthNames[target.month]} ${target.year}`;
+      document.getElementById("undoRolloverWarning").textContent = t("undoRolloverWarning");
+      document.getElementById("undoRolloverCloseBtn").textContent = t("close");
+      document.getElementById("undoRolloverCancelBtn").textContent = t("cancel");
+      document.getElementById("undoRolloverConfirmBtn").textContent = t("undoRolloverConfirm");
+      openModal("undoRolloverModal");
+    }
+
+    async function undoRollover() {
+      const confirmButton = document.getElementById("undoRolloverConfirmBtn");
+      confirmButton.disabled = true;
+      try {
+        const restored = await api(`/api/months/${currentMonthId}/undo-rollover`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        months = await api("/api/months");
+        document.getElementById("monthSelect").innerHTML =
+          months.map((month) => `<option value="${month.id}">${MONTHS_EN[month.month]} ${month.year}</option>`).join("");
+        closeModal("undoRolloverModal");
+        await loadMonth(restored.month.id);
+        toast(t("undoRolloverSuccess"));
+      } catch (error) {
+        toast(error.message || String(error));
+      } finally {
+        confirmButton.disabled = false;
+      }
+    }

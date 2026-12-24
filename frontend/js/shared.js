@@ -24,6 +24,173 @@
       return data;
     }
 
+    const tableSortStates = new Map();
+
+    function sortValue(cell, type) {
+      const value = cell ? (cell.dataset.sortValue ?? cell.textContent.trim()) : "";
+      if (type === "number") {
+        const numeric = value.replace(/[^\d.-]/g, "");
+        return numeric ? Number(numeric) : Number.NaN;
+      }
+      if (type === "month") {
+        const match = value.match(/^(\d{4})-(\d{1,2})$/);
+        return match ? Number(match[1]) * 12 + Number(match[2]) : Number.NaN;
+      }
+      if (type === "date") return Date.parse(value);
+      return value;
+    }
+
+    function applyTableSort(table, columnIndex, direction) {
+      const header = table.tHead?.rows[0]?.cells[columnIndex];
+      const body = table.tBodies[0];
+      if (!header || !body) return;
+
+      const type = header.dataset.sortType || "text";
+      const directionFactor = direction === "desc" ? -1 : 1;
+      const rows = Array.from(body.rows).map((row, index) => ({ row, index }));
+      rows.sort((left, right) => {
+        const a = sortValue(left.row.cells[columnIndex], type);
+        const b = sortValue(right.row.cells[columnIndex], type);
+        let comparison;
+        if (typeof a === "number" && typeof b === "number") {
+          const aMissing = Number.isNaN(a);
+          const bMissing = Number.isNaN(b);
+          comparison = aMissing || bMissing
+            ? Number(aMissing) - Number(bMissing)
+            : a - b;
+        } else {
+          comparison = String(a).localeCompare(String(b), undefined, {
+            numeric: true,
+            sensitivity: "base",
+          });
+        }
+        return comparison ? comparison * directionFactor : left.index - right.index;
+      });
+
+      rows.forEach(({ row }) => body.appendChild(row));
+      Array.from(table.tHead.rows[0].cells).forEach((cell) => cell.removeAttribute("aria-sort"));
+      header.setAttribute("aria-sort", direction === "asc" ? "ascending" : "descending");
+      table.dataset.sortColumn = String(columnIndex);
+      table.dataset.sortDirection = direction;
+      updateMobileSortControl(table, columnIndex, direction);
+      if (table.dataset.sortKey) {
+        tableSortStates.set(table.dataset.sortKey, { columnIndex, direction });
+      }
+    }
+
+    function restoreTableSort(table) {
+      if (!table) return;
+      const saved = tableSortStates.get(table.dataset.sortKey);
+      const columnIndex = saved?.columnIndex ?? Number(table.dataset.sortColumn);
+      const direction = saved?.direction ?? table.dataset.sortDirection;
+      ensureMobileSortControl(table);
+      if (Number.isInteger(columnIndex) && direction) {
+        applyTableSort(table, columnIndex, direction);
+      }
+    }
+
+    function ensureMobileSortControl(table) {
+      if (!table) return;
+      const sortableHeaders = Array.from(table.tHead?.rows[0]?.cells || [])
+        .map((header, index) => ({ header, index }))
+        .filter(({ header }) => header.dataset.sortType);
+      if (!sortableHeaders.length) return;
+
+      const existing = table.previousElementSibling?.classList.contains("table-sort-control")
+        ? table.previousElementSibling
+        : null;
+      if (existing) {
+        const select = existing.querySelector("select");
+        const directionButton = existing.querySelector("button");
+        select.setAttribute("aria-label", t("sortTableBy"));
+        select.options[0].textContent = t("sortTableBy");
+        sortableHeaders.forEach(({ header, index }) => {
+          const option = select.querySelector(`option[value="${index}"]`);
+          if (option) option.textContent = header.textContent.trim();
+        });
+        const direction = table.dataset.sortDirection;
+        directionButton.setAttribute(
+          "aria-label",
+          direction === "asc"
+            ? t("sortDescending")
+            : direction === "desc" ? t("sortAscending") : t("reverseSortDirection"),
+        );
+        return;
+      }
+
+      const control = document.createElement("div");
+      control.className = "table-sort-control";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", t("sortTableBy"));
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = t("sortTableBy");
+      select.appendChild(placeholder);
+      sortableHeaders.forEach(({ header, index }) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = header.textContent.trim();
+        select.appendChild(option);
+      });
+      const directionButton = document.createElement("button");
+      directionButton.type = "button";
+      directionButton.className = "btn-ghost btn-sm";
+      directionButton.textContent = "↑";
+      directionButton.setAttribute("aria-label", t("reverseSortDirection"));
+      directionButton.disabled = true;
+      select.addEventListener("change", () => {
+        const columnIndex = Number(select.value);
+        if (!select.value) {
+          directionButton.disabled = true;
+          return;
+        }
+        applyTableSort(table, columnIndex, "asc");
+      });
+      directionButton.addEventListener("click", () => {
+        if (select.value === "") return;
+        const direction = table.dataset.sortDirection === "asc" ? "desc" : "asc";
+        applyTableSort(table, Number(select.value), direction);
+      });
+      control.append(select, directionButton);
+      table.parentElement.insertBefore(control, table);
+    }
+
+    function updateMobileSortControl(table, columnIndex, direction) {
+      const control = table.previousElementSibling;
+      if (!control?.classList.contains("table-sort-control")) return;
+      const select = control.querySelector("select");
+      const directionButton = control.querySelector("button");
+      select.value = String(columnIndex);
+      select.options[0].disabled = true;
+      directionButton.disabled = false;
+      directionButton.textContent = direction === "asc" ? "↑" : "↓";
+      directionButton.setAttribute("aria-label", direction === "asc" ? t("sortDescending") : t("sortAscending"));
+    }
+
+    function sortFromHeader(header) {
+      const table = header.closest("table[data-sortable]");
+      if (!table) return;
+      const columnIndex = Array.from(header.parentElement.cells).indexOf(header);
+      const currentColumn = Number(table.dataset.sortColumn);
+      const direction = currentColumn === columnIndex && table.dataset.sortDirection === "asc"
+        ? "desc"
+        : "asc";
+      applyTableSort(table, columnIndex, direction);
+    }
+
+    document.addEventListener("click", (event) => {
+      const header = event.target instanceof Element ? event.target.closest("th[data-sort-type]") : null;
+      if (header?.closest("table[data-sortable]")) sortFromHeader(header);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const header = event.target instanceof Element ? event.target.closest("th[data-sort-type]") : null;
+      if (!header?.closest("table[data-sortable]")) return;
+      event.preventDefault();
+      sortFromHeader(header);
+    });
+
     function toggleMenu(e) {
       e.stopPropagation();
       const menu = document.getElementById("mainMenu");

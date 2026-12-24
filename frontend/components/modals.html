@@ -145,6 +145,30 @@
     </div>
   </div>
 
+  <div class="backdrop" id="undoRolloverModal" onclick="if(event.target===this) closeModal('undoRolloverModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="undoRolloverModalTitle"></h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('undoRolloverModal')" id="undoRolloverCloseBtn"></button>
+      </div>
+      <div class="rollover-summary">
+        <div class="rollover-summary-row">
+          <span class="muted" id="undoRolloverSourceLabel"></span>
+          <strong id="undoRolloverSourceMonth"></strong>
+        </div>
+        <div class="rollover-summary-row">
+          <span class="muted" id="undoRolloverTargetLabel"></span>
+          <strong id="undoRolloverTargetMonth"></strong>
+        </div>
+      </div>
+      <p class="muted" id="undoRolloverWarning"></p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('undoRolloverModal')" id="undoRolloverCancelBtn"></button>
+        <button class="btn-danger" onclick="undoRollover()" id="undoRolloverConfirmBtn"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- Add Loan Modal -->
   <div class="backdrop" id="loanModal" onclick="if(event.target===this) closeModal('loanModal')">
     <div class="modal" style="max-width:440px;">

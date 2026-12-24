@@ -20,15 +20,15 @@
           ${capLabel} members · Total Shares: <strong>${fmt(totalShares)}</strong> · Active Loans: <strong>${fmt(totalLoans)}</strong> · Interest Paid: <strong>${fmt(totalInt)}</strong>
         </div>
         <div class="table-scroll">
-          <table>
+          <table data-sortable data-sort-key="member-admin">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Member</th>
-                <th class="r">Total Share</th>
-                <th class="r">Loan Balance</th>
-                <th class="r">Interest Paid</th>
-                <th class="c">Paid Months</th>
+                <th data-sort-type="text" tabindex="0">Member</th>
+                <th class="r" data-sort-type="number" tabindex="0">Total Share</th>
+                <th class="r" data-sort-type="number" tabindex="0">Loan Balance</th>
+                <th class="r" data-sort-type="number" tabindex="0">Interest Paid</th>
+                <th class="c" data-sort-type="number" tabindex="0">Paid Months</th>
                 <th class="r"></th>
               </tr>
             </thead>
@@ -41,21 +41,22 @@
                 if (m.closing_due) sub.push(`<span class="due-txt">${fmt(m.closing_due)} due</span>`);
                 return `
                   <tr>
-                    <td class="muted">${m.sr_no}</td>
-                    <td>
+                    <td class="muted" data-sort-value="${m.sr_no}">${m.sr_no}</td>
+                    <td data-sort-value="${esc(m.name)}">
                       <strong>${esc(m.name)}</strong>
                       ${sub.length ? `<div class="breakdown">${sub.join(" · ")}</div>` : ""}
                     </td>
-                    <td class="r">${fmt(m.total_share)}</td>
-                    <td class="r">${m.current_loan_balance ? `<strong>${fmt(m.current_loan_balance)}</strong>` : '<span class="muted">—</span>'}</td>
-                    <td class="r">${m.total_interest_paid ? fmt(m.total_interest_paid) : '<span class="muted">—</span>'}</td>
-                    <td class="c">${m.months_paid}/${m.months_recorded}</td>
+                    <td class="r" data-sort-value="${m.total_share}">${fmt(m.total_share)}</td>
+                    <td class="r" data-sort-value="${m.current_loan_balance}">${m.current_loan_balance ? `<strong>${fmt(m.current_loan_balance)}</strong>` : '<span class="muted">—</span>'}</td>
+                    <td class="r" data-sort-value="${m.total_interest_paid}">${m.total_interest_paid ? fmt(m.total_interest_paid) : '<span class="muted">—</span>'}</td>
+                    <td class="c" data-sort-value="${m.months_paid}">${m.months_paid}/${m.months_recorded}</td>
                     <td class="r"><button class="btn-ghost btn-sm" onclick="closeModal('membersModal');showHistory(${m.id})">History</button></td>
                   </tr>`;
               }).join("")}
             </tbody>
           </table>
         </div>`;
+      restoreTableSort(document.querySelector("#membersList table[data-sort-key='member-admin']"));
       openModal("membersModal");
     }
 

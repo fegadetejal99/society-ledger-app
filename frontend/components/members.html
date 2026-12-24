@@ -16,20 +16,21 @@
               <option value="OVERDUE">Overdue</option>
             </select>
             <button class="btn-ghost btn-sm" onclick="openRolloverModal()" id="rolloverBtn">Close Month →</button>
+            <button class="btn-ghost btn-sm hidden" onclick="openUndoRolloverModal()" id="undoRolloverBtn"></button>
           </div>
         </div>
         <div class="table-scroll">
-          <table class="responsive-cards members-cards">
+          <table class="responsive-cards members-cards" data-sortable data-sort-key="member-ledger">
             <thead>
               <tr>
                 <th style="width:46px;">#</th>
-                <th id="thMember">Member</th>
-                <th class="r col-wide" id="thShareCol">Share</th>
-                <th class="r col-wide" id="thRepaidCol">Repaid</th>
-                <th class="r col-wide" id="thIntFineCol">Int / Fine</th>
-                <th class="r" id="thDue">Monthly Total</th>
-                <th class="r" id="thLoan">Loan Balance</th>
-                <th class="c" id="thStatus">Status</th>
+                <th id="thMember" data-sort-type="text" tabindex="0">Member</th>
+                <th class="r col-wide" id="thShareCol" data-sort-type="number" tabindex="0">Share</th>
+                <th class="r col-wide" id="thRepaidCol" data-sort-type="number" tabindex="0">Repaid</th>
+                <th class="r col-wide" id="thIntFineCol" data-sort-type="number" tabindex="0">Int / Fine</th>
+                <th class="r" id="thDue" data-sort-type="number" tabindex="0">Monthly Total</th>
+                <th class="r" id="thLoan" data-sort-type="number" tabindex="0">Loan Balance</th>
+                <th class="c" id="thStatus" data-sort-type="text" tabindex="0">Status</th>
                 <th class="r" style="width:150px;"></th>
               </tr>
             </thead>

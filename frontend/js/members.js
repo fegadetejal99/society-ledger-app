@@ -28,17 +28,17 @@
             : "";
         return `
           <tr>
-            <td class="muted cell-sr">${e.sr_no}</td>
-            <td class="cell-primary" data-no-label="1">
+            <td class="muted cell-sr" data-sort-value="${e.sr_no}">${e.sr_no}</td>
+            <td class="cell-primary" data-no-label="1" data-sort-value="${esc(e.name)}">
               <span class="member-name" onclick="openEntryModal(${e.member_id})"><span class="sr-inline">${e.sr_no}.</span>${esc(e.name)}</span>${remarkTag}
               <div class="breakdown">${parts.join(" · ") || t("noDues")}</div>
             </td>
-            <td class="r col-wide">${e.share ? fmt(e.share) : '<span class="muted">—</span>'}</td>
-            <td class="r col-wide">${e.repaid_amount ? fmt(e.repaid_amount) : '<span class="muted">—</span>'}</td>
-            <td class="r col-wide">${intFineStr || '<span class="muted">—</span>'}</td>
-            <td class="r" data-label="${esc(t("thTotal"))}"><strong>${fmt(e.total_payable)}</strong></td>
-            <td class="r" data-label="${esc(t("thLoanBal"))}">${e.closing_loan_balance ? fmt(e.closing_loan_balance) : '<span class="muted">—</span>'}</td>
-            <td class="c cell-status" data-no-label="1">
+            <td class="r col-wide" data-sort-value="${e.share}">${e.share ? fmt(e.share) : '<span class="muted">—</span>'}</td>
+            <td class="r col-wide" data-sort-value="${e.repaid_amount}">${e.repaid_amount ? fmt(e.repaid_amount) : '<span class="muted">—</span>'}</td>
+            <td class="r col-wide" data-sort-value="${Number(e.interest || 0) + Number(e.fine || 0)}">${intFineStr || '<span class="muted">—</span>'}</td>
+            <td class="r" data-label="${esc(t("thTotal"))}" data-sort-value="${e.total_payable}"><strong>${fmt(e.total_payable)}</strong></td>
+            <td class="r" data-label="${esc(t("thLoanBal"))}" data-sort-value="${e.closing_loan_balance}">${e.closing_loan_balance ? fmt(e.closing_loan_balance) : '<span class="muted">—</span>'}</td>
+            <td class="c cell-status" data-no-label="1" data-sort-value="${e.paid_status} ${reminder.state}">
               <span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}"
                     onclick="${readOnly() ? "openLockModal()" : `togglePaid(${e.member_id}, '${e.paid_status}')`}">
                 ${e.paid_status === "PAID" ? t("paid") : t("pending")}
@@ -56,6 +56,7 @@
             </td>
           </tr>`;
       }).join("");
+      restoreTableSort(document.querySelector("#tabPanelMembers table[data-sort-key='member-ledger']"));
     }
 
     async function togglePaid(memberId, status) {
@@ -306,13 +307,13 @@
       const monthValues = data.entries.map((entry) => `${entry.year}-${String(entry.month).padStart(2, "0")}`);
       const rows = data.entries.map((e) => `
         <tr>
-          <td>${MONTHS_EN[e.month]} ${e.year}</td>
-          <td class="r">${fmt(e.share)}</td>
-          <td class="r">${fmt(e.repaid_amount)}</td>
-          <td class="r">${fmt(e.interest)}</td>
-          <td class="r">${fmt(e.fine)}</td>
-          <td class="r"><strong>${fmt(e.total_payable)}</strong></td>
-          <td class="c"><span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">${e.paid_status}</span></td>
+          <td data-sort-value="${e.year}-${String(e.month).padStart(2, "0")}">${MONTHS_EN[e.month]} ${e.year}</td>
+          <td class="r" data-sort-value="${e.share}">${fmt(e.share)}</td>
+          <td class="r" data-sort-value="${e.repaid_amount}">${fmt(e.repaid_amount)}</td>
+          <td class="r" data-sort-value="${e.interest}">${fmt(e.interest)}</td>
+          <td class="r" data-sort-value="${e.fine}">${fmt(e.fine)}</td>
+          <td class="r" data-sort-value="${e.total_payable}"><strong>${fmt(e.total_payable)}</strong></td>
+          <td class="c" data-sort-value="${e.paid_status}"><span class="tag ${e.paid_status === "PAID" ? "tag-paid" : "tag-pending"}">${e.paid_status}</span></td>
         </tr>`).join("");
       document.getElementById("historyBody").innerHTML = `
         <div class="form-grid" style="align-items:end;margin-top:12px;">
@@ -320,8 +321,9 @@
           <label class="field">To month<input id="statementTo" type="month" value="${monthValues.length ? monthValues[0] : ""}" /></label>
           <button class="btn-primary" onclick="openMemberStatement(${memberId})">${t("statement")} · PDF</button>
         </div>
-        <div class="table-scroll"><table><thead><tr><th>Month</th><th class="r">Share</th><th class="r">Repaid</th><th class="r">Interest</th><th class="r">Fine</th><th class="r">Total</th><th class="c">Status</th></tr></thead>
+        <div class="table-scroll"><table data-sortable data-sort-key="member-history-${memberId}"><thead><tr><th data-sort-type="month" tabindex="0">Month</th><th class="r" data-sort-type="number" tabindex="0">Share</th><th class="r" data-sort-type="number" tabindex="0">Repaid</th><th class="r" data-sort-type="number" tabindex="0">Interest</th><th class="r" data-sort-type="number" tabindex="0">Fine</th><th class="r" data-sort-type="number" tabindex="0">Total</th><th class="c" data-sort-type="text" tabindex="0">Status</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="c muted">No history yet.</td></tr>'}</tbody></table></div>`;
+      restoreTableSort(document.querySelector(`#historyBody table[data-sort-key='member-history-${memberId}']`));
       openModal("historyModal");
     }
 

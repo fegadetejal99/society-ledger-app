@@ -133,6 +133,13 @@
       .member-row-actions .member-action-icon-btn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
       .responsive-cards .cell-actions .btn-sm { min-height: 36px; }
       .responsive-cards .tag { padding: 5px 12px; }
+      .table-sort-control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .table-sort-control select { flex: 1; min-width: 0; }
       .summary-row { gap: 10px; font-size: 13.5px; }
       .summary-row > span:last-child { white-space: nowrap; }
       .summary-row.total { font-size: 15px; }
