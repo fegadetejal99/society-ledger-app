@@ -86,7 +86,7 @@
       document.getElementById("entrySaveBtn").classList.toggle("hidden", dis);
       document.getElementById("entryPayBtn").classList.toggle("hidden", dis);
       updateEntryPreview(false);
-      document.getElementById("entryModal").classList.add("open");
+      openModal("entryModal");
     }
 
     function manualFineChanged() {
@@ -249,5 +249,5 @@
       document.getElementById("historyBody").innerHTML = `
         <div class="table-scroll"><table><thead><tr><th>Month</th><th class="r">Share</th><th class="r">Repaid</th><th class="r">Interest</th><th class="r">Fine</th><th class="r">Total</th><th class="c">Status</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="c muted">No history yet.</td></tr>'}</tbody></table></div>`;
-      document.getElementById("historyModal").classList.add("open");
+      openModal("historyModal");
     }

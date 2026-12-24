@@ -14,6 +14,10 @@ class HandlerMethods:
         self.send_header("Access-Control-Allow-Origin", self._cors_origin)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Treasurer-Token, X-Society-Id")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
 
     def do_OPTIONS(self) -> None:
         self.send_response(204)

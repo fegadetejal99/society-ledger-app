@@ -111,7 +111,7 @@ window.LoanScreen = (() => {
         </table>
       </div>` : `<div class="muted">${context.t("noLoanHistory")}</div>`}
     `;
-    document.getElementById("loanHistoryModal").classList.add("open");
+    openModal("loanHistoryModal");
   }
 
   function renderLoans({ sheet, filter, readOnly, context }) {

@@ -17,6 +17,7 @@ async function boot() {
   document.getElementById("loansPanelMount").innerHTML = loans;
   document.getElementById("cashPanelMount").innerHTML = cash;
   document.getElementById("modalMount").innerHTML = modals;
+  switchMainTab("members");
   await init();
 }
 

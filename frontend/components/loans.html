@@ -1,4 +1,4 @@
-<section class="loans-workspace hidden" id="tabPanelLoans">
+<section class="loans-workspace hidden" id="tabPanelLoans" role="tabpanel" aria-labelledby="mainTabLoans" tabindex="0">
 <div class="card" style="margin-bottom:0;">
   <div class="card-head">
     <div>
@@ -16,9 +16,9 @@
     </div>
     <div class="filters">
       <div class="loan-subtabs">
-        <button class="subtab active" data-loan-filter="ALL" onclick="setLoanFilter('ALL')">All</button>
-        <button class="subtab" data-loan-filter="REQUESTED" onclick="setLoanFilter('REQUESTED')">Pending</button>
-        <button class="subtab" data-loan-filter="DISBURSED" onclick="setLoanFilter('DISBURSED')">Disbursed</button>
+        <button class="subtab active" aria-pressed="true" data-loan-filter="ALL" onclick="setLoanFilter('ALL')">All</button>
+        <button class="subtab" aria-pressed="false" data-loan-filter="REQUESTED" onclick="setLoanFilter('REQUESTED')">Pending</button>
+        <button class="subtab" aria-pressed="false" data-loan-filter="DISBURSED" onclick="setLoanFilter('DISBURSED')">Disbursed</button>
       </div>
       <button class="btn-primary btn-sm" onclick="openAddLoanModal()" id="addLoanBtn">+ Add Loan</button>
     </div>

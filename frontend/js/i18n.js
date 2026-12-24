@@ -1,6 +1,7 @@
     const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
 
     function applyStaticTranslations() {
+      document.getElementById("skipToContent").textContent = t("skipToContent");
       document.getElementById("exportTopBtn").textContent = t("export");
       document.getElementById("menuBtn").textContent = t("menu");
       document.getElementById("menuWhatsappBtn").textContent = t("menuWhatsapp");
@@ -76,7 +77,7 @@
 
     function toggleLang() {
       lang = lang === "en" ? "mr" : "en";
-      document.getElementById("mainMenu").classList.remove("open");
+      closeMenu();
       applyStaticTranslations();
       if (currentSheet) renderAll();
     }
