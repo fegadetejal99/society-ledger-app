@@ -1260,7 +1260,7 @@ def test_passbook_and_excel_csv_import_export_roundtrip(tmp_path):
                 blob = resp.read()
                 assert blob[:4] == b"PK\x03\x04"
                 parsed_out = parse_members_spreadsheet("out.xlsx", blob)
-                assert any(row["name"] == "Passbook Member" for row in parsed_out["members"])
+                assert [row["name"] for row in parsed_out["members"]] == ["Passbook Member"]
     finally:
         server.shutdown()
         server.server_close()
