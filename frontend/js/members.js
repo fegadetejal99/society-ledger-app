@@ -1,6 +1,7 @@
     function renderMembersTable() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const st = document.getElementById("statusFilter").value;
+      const monthClosed = currentSheet.month.status === "CLOSED";
       const rows = currentSheet.entries.filter((e) => {
         if (q && !e.name.toLowerCase().includes(q)) return false;
         if (st === "UPCOMING" || st === "OVERDUE") {
@@ -48,7 +49,7 @@
               <div class="member-row-actions">
                 ${!readOnly() && e.paid_status !== "PAID" ? `<button class="btn-ghost btn-sm member-remind-btn" onclick="openMemberWhatsapp(${e.member_id})" title="Remind now" aria-label="Remind now"><span class="member-remind-icon" aria-hidden="true">WA</span></button>` : ""}
                 ${e.paid_status === "PAID" ? `<button class="btn-ghost btn-sm member-action-icon-btn" onclick="printMemberReceipt(${e.member_id})" title="${esc(t("receipt"))}" aria-label="${esc(t("receipt"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v16.5l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>` : ""}
-                ${readOnly()
+                ${readOnly() || monthClosed
                   ? `<button class="btn-ghost btn-sm" style="white-space:nowrap;" onclick="openEntryModal(${e.member_id})">${t("view")}</button>`
                   : `<button class="btn-ghost btn-sm member-action-icon-btn" onclick="openEntryModal(${e.member_id})" title="${esc(t("recordShare"))}" aria-label="${esc(t("recordShare"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5v15H5z"/><path d="M8 8h5.5M8 11h5.5"/><circle cx="18" cy="17" r="4"/><path d="M18 15v4M16 17h4"/></svg></button>`}
               </div>
@@ -81,7 +82,7 @@
       document.getElementById("eTotalShare").value = e.total_share;
       document.getElementById("eRemark").value = e.remark || "";
 
-      const dis = readOnly();
+      const dis = readOnly() || currentSheet.month.status === "CLOSED";
       ["eReceived","eShare","eOrigLoan","eOpenBal","eRepaid","eInterest","ePayDate","eFine","eCredit","eDue","eTotalShare","eRemark"]
         .forEach((id) => { document.getElementById(id).disabled = dis; });
       document.getElementById("entrySaveBtn").classList.toggle("hidden", dis);

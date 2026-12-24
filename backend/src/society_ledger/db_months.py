@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import calendar
 import sqlite3
+from datetime import date
 from typing import Any, Optional
 
-from society_ledger.calculator import calculate_next_opening_balance
+from society_ledger.calculator import (
+    calculate_next_opening_balance,
+    calculate_rollover_carry_forward,
+)
 from society_ledger.db_common import utc_now
 
 
@@ -66,7 +71,32 @@ class MonthMethods:
             row = conn.execute("SELECT * FROM months WHERE id = ?", (month_id,)).fetchone()
             return dict(row)
 
-    def update_month(self, month_id: int, updates: dict[str, Any]) -> Optional[dict[str, Any]]:
+    def update_month(
+        self,
+        month_id: int,
+        updates: dict[str, Any],
+        *,
+        allow_pending_close: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        if updates.get("status") == "CLOSED" and not allow_pending_close:
+            with self._connect() as conn:
+                pending = conn.execute(
+                    """
+                    SELECT 1 FROM ledger_entries
+                    WHERE month_id = ?
+                      AND (
+                        COALESCE(total_payable, 0) > COALESCE(paid_amount, 0)
+                        OR COALESCE(closing_due, 0) > 0
+                      )
+                    LIMIT 1
+                    """,
+                    (month_id,),
+                ).fetchone()
+            if pending:
+                raise ValueError(
+                    "This month has unpaid member balances. Use rollover to carry them forward before closing."
+                )
+
         fields = []
         params = []
         for col in (
@@ -234,6 +264,23 @@ class MonthMethods:
 
         settings = sheet["settings"]
         default_share = int(settings.get("monthly_share", "1000"))
+        carry_forward = calculate_rollover_carry_forward(
+            sheet["entries"],
+            int(src["year"]),
+            int(src["month"]),
+            int(settings.get("due_day", "20")),
+            float(settings.get("fine_per_day", "10")),
+        )
+        if carry_forward["pending_member_count"]:
+            month_end = date(
+                int(src["year"]),
+                int(src["month"]),
+                calendar.monthrange(int(src["year"]), int(src["month"]))[1],
+            )
+            if date.today() <= month_end:
+                raise ValueError(
+                    "A month with unpaid member balances can only be closed on or after the first day of the next month."
+                )
 
         new_loans_by_member: dict[int, int] = {}
         for loan in sheet["loans"]:
@@ -255,6 +302,7 @@ class MonthMethods:
 
         for entry in sheet["entries"]:
             member_id = int(entry["member_id"])
+            member_balance = carry_forward["balances"][member_id]
             added_loan = new_loans_by_member.get(member_id, 0)
             opening_bal = calculate_next_opening_balance(entry["closing_loan_balance"], added_loan)
             orig_loan = (
@@ -271,14 +319,18 @@ class MonthMethods:
                 opening_loan_balance=opening_bal,
                 repaid_amount=0,
                 fine=0,
-                opening_credit=int(entry.get("closing_credit") or 0),
-                opening_due=int(entry.get("closing_due") or 0),
+                opening_credit=member_balance["closing_credit"],
+                opening_due=member_balance["closing_due"],
                 total_share=cum_share,
                 paid_status="PENDING",
                 remark=f"New loan ₹{added_loan:,}" if added_loan > 0 else "",
                 auto_calc=True,
             )
 
-        self.update_month(source_month_id, {"status": "CLOSED"})
+        self.update_month(
+            source_month_id,
+            {"status": "CLOSED"},
+            allow_pending_close=True,
+        )
         sheet_out = self.get_month_sheet(next_month["id"])  # type: ignore[assignment]
         return sheet_out

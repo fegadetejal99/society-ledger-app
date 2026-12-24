@@ -1,3 +1,5 @@
+from datetime import date
+
 from society_ledger.calculator import (
     calculate_carry_forward,
     calculate_closing_balance,
@@ -7,6 +9,7 @@ from society_ledger.calculator import (
     calculate_monthly_interest,
     calculate_next_opening_balance,
     calculate_row_total,
+    calculate_rollover_carry_forward,
 )
 
 
@@ -52,6 +55,30 @@ def test_credit_and_due_carry_forward():
     assert calculate_carry_forward(2300, 2400) == (100, 0)
     assert calculate_carry_forward(2300, 1940) == (0, 360)
     assert calculate_carry_forward(2300, 2300) == (0, 0)
+
+
+def test_rollover_carries_unpaid_balances_and_accrues_only_remaining_fine():
+    result = calculate_rollover_carry_forward(
+        [
+            {"member_id": 1, "total_payable": 1000, "paid_amount": 0, "fine": 0},
+            {"member_id": 2, "total_payable": 1020, "paid_amount": 500, "fine": 20},
+            {"member_id": 3, "total_payable": 1020, "paid_amount": 1020, "fine": 20},
+        ],
+        year=2026,
+        month=3,
+        due_day=20,
+        fine_per_day=10,
+        as_of=date(2026, 3, 25),
+    )
+
+    assert result["balances"] == {
+        1: {"closing_credit": 0, "closing_due": 1050},
+        2: {"closing_credit": 0, "closing_due": 550},
+        3: {"closing_credit": 0, "closing_due": 0},
+    }
+    assert result["pending_member_count"] == 2
+    assert result["total_due"] == 1600
+    assert result["additional_fines"] == 80
 
 
 def test_auto_backup_frequency_and_pruning(tmp_path):
