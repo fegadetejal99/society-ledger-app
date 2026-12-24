@@ -20,11 +20,42 @@
         document.getElementById("memberWhatsappMessageLabel").childNodes[0].textContent = `${t("whatsappMessage")} `;
         document.getElementById("memberWhatsappNote").textContent = t("whatsappNote");
         document.getElementById("memberWhatsappSendBtn").textContent = t("openWhatsapp");
+        const upiBox = document.getElementById("memberWhatsappUpiBox");
+        if (upiBox) {
+          if (memberWhatsappPayload.upi_enabled && memberWhatsappMember.upi_uri && currentSheet) {
+            const m = currentSheet.month;
+            const shortMonth = (MONTHS_BY_LANG.en[m.month] || "").slice(0, 3);
+            const note = `${shortMonth} ${m.year} M${memberWhatsappMember.sr_no || memberWhatsappMember.member_id}`.trim();
+            const ref = `SOC-${m.year}${String(m.month).padStart(2, "0")}-M${memberWhatsappMember.member_id}`;
+            const params = new URLSearchParams({
+              ...Object.fromEntries(new URLSearchParams(societyQuery())),
+              note,
+              ref,
+              size: "120",
+            });
+            if (memberWhatsappMember.remaining_due > 0) params.set("amount", String(memberWhatsappMember.remaining_due));
+            document.getElementById("memberWhatsappUpiQrImg").src = `${API_BASE}/api/upi/qr.svg?${params.toString()}`;
+            document.getElementById("memberWhatsappUpiIdText").textContent = memberWhatsappPayload.upi_id || "";
+            document.getElementById("memberWhatsappUpiAmountText").textContent = memberWhatsappMember.remaining_due > 0
+              ? `Due: ${fmt(memberWhatsappMember.remaining_due)}`
+              : "";
+            document.getElementById("memberWhatsappUpiOpenBtn").href = memberWhatsappMember.upi_uri;
+            upiBox.classList.remove("hidden");
+          } else {
+            upiBox.classList.add("hidden");
+          }
+        }
         updateMemberWhatsappPreview();
         openModal("memberWhatsappModal");
       } catch (err) {
         toast(err.message);
       }
+    }
+
+    async function copyMemberWhatsappUpiLink() {
+      if (!memberWhatsappMember || !memberWhatsappMember.upi_uri) return;
+      await navigator.clipboard.writeText(memberWhatsappMember.upi_uri);
+      toast("UPI link copied");
     }
 
     function updateMemberWhatsappPreview() {

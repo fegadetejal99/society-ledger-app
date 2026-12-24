@@ -354,8 +354,15 @@
 
         const backupFreq = document.getElementById("wBackupFreq").value || "daily";
         const footer = document.getElementById("wReminderFooter").value.trim();
+        const wUpiId = document.getElementById("wUpiId") ? document.getElementById("wUpiId").value.trim() : "";
+        const wUpiPayee = document.getElementById("wUpiPayeeName") ? document.getElementById("wUpiPayeeName").value.trim() : "";
         const extraSettings = { auto_backup_frequency: backupFreq };
         if (footer) extraSettings.custom_reminder_footer = footer;
+        if (wUpiId) {
+          extraSettings.upi_enabled = "1";
+          extraSettings.upi_id = wUpiId;
+          if (wUpiPayee) extraSettings.upi_payee_name = wUpiPayee;
+        }
         await api("/api/settings", {
           method: "PUT",
           headers: { "X-Society-Id": created.id },
@@ -377,6 +384,8 @@
         document.getElementById("wName").value = "";
         document.getElementById("wNameLocal").value = "";
         document.getElementById("wReminderFooter").value = "";
+        if (document.getElementById("wUpiId")) document.getElementById("wUpiId").value = "";
+        if (document.getElementById("wUpiPayeeName")) document.getElementById("wUpiPayeeName").value = "";
         await switchSociety(created.id);
         toast(addedCount
           ? t("societyCreatedWithMembers").replace("{name}", created.name).replace("{n}", addedCount)

@@ -173,37 +173,106 @@
       document.getElementById("sWhatsappTemplateEn").value = s.whatsapp_template_en || "";
       document.getElementById("sWhatsappTemplateMr").value = s.whatsapp_template_mr || "";
       document.getElementById("sReminderDays").value = s.reminder_days_before_due || "5";
+      document.getElementById("sUpiEnabled").checked = String(s.upi_enabled ?? "1") !== "0";
+      document.getElementById("sUpiIncludeAmount").checked = String(s.upi_include_amount ?? "1") !== "0";
+      document.getElementById("sUpiId").value = s.upi_id || "";
+      document.getElementById("sUpiPayeeName").value = s.upi_payee_name || "";
+      document.getElementById("sUpiNotePrefix").value = s.upi_note_prefix || "";
+      const sErr = document.getElementById("settingsError");
+      if (sErr) { sErr.textContent = ""; sErr.classList.add("hidden"); }
+      updateSettingsUpiPreview();
       const delSection = document.getElementById("deleteSocietySection");
       if (delSection) delSection.classList.toggle("hidden", readOnly());
       cancelDeleteSociety();
       openModal("settingsModal");
     }
 
-    async function saveSettings() {
-      await api("/api/settings", {
-        method: "PUT",
-        body: JSON.stringify({
-          society_name: document.getElementById("sNameEn").value,
-          society_name_local: document.getElementById("sNameLocal").value,
-          currency: document.getElementById("sCurrency").value || "₹",
-          locale: document.getElementById("sLocale").value || "en-IN",
-          monthly_share: document.getElementById("sShare").value,
-          monthly_interest_rate_pct: document.getElementById("sRate").value,
-          interest_basis: document.getElementById("sInterestBasis").value,
-          interest_rounding: document.getElementById("sInterestRounding").value,
-          fine_per_day: document.getElementById("sFinePerDay").value,
-          due_day: document.getElementById("sDueDay").value,
-          default_meeting_day: document.getElementById("sMeetingDay").value,
-          max_members: document.getElementById("sMaxMembers").value,
-          share_plan_months: document.getElementById("sSharePlan").value,
-          auto_backup_frequency: document.getElementById("sBackupFreq").value,
-          auto_backup_keep: document.getElementById("sBackupKeep").value,
-          custom_reminder_footer: document.getElementById("sReminderFooter").value,
-          whatsapp_template_en: document.getElementById("sWhatsappTemplateEn").value,
-          whatsapp_template_mr: document.getElementById("sWhatsappTemplateMr").value,
-          reminder_days_before_due: document.getElementById("sReminderDays").value,
-        }),
+    let settingsUpiTimer = null;
+    function scheduleSettingsUpiPreview() {
+      clearTimeout(settingsUpiTimer);
+      settingsUpiTimer = setTimeout(updateSettingsUpiPreview, 250);
+    }
+
+    function updateSettingsUpiPreview() {
+      const box = document.getElementById("settingsUpiPreview");
+      const errEl = document.getElementById("settingsError");
+      if (!box) return;
+      const enabled = document.getElementById("sUpiEnabled").checked;
+      const upiId = document.getElementById("sUpiId").value.trim();
+      const payee = document.getElementById("sUpiPayeeName").value.trim();
+      const notePrefix = document.getElementById("sUpiNotePrefix").value.trim();
+      const includeAmt = document.getElementById("sUpiIncludeAmount").checked;
+      if (!enabled || !upiId) {
+        box.classList.add("hidden");
+        if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+        return;
+      }
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,255}@[a-zA-Z0-9]{2,64}$/.test(upiId)) {
+        box.classList.add("hidden");
+        if (errEl) {
+          errEl.textContent = "Invalid UPI ID format. Use a valid ID like name@bank.";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+      const params = new URLSearchParams({
+        ...Object.fromEntries(new URLSearchParams(societyQuery())),
+        upi_id: upiId,
+        payee,
+        note_prefix: notePrefix,
+        include_amount: includeAmt ? "1" : "0",
+        note: "Test",
+        size: "120",
       });
+      if (includeAmt) params.set("amount", document.getElementById("sShare").value || "1000");
+      document.getElementById("settingsUpiQrImg").src = `${API_BASE}/api/upi/qr.svg?${params.toString()}`;
+      document.getElementById("settingsUpiPreviewText").textContent = payee ? `${payee} (${upiId})` : upiId;
+      box.classList.remove("hidden");
+    }
+
+    async function saveSettings() {
+      const errEl = document.getElementById("settingsError");
+      if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+      try {
+        await api("/api/settings", {
+          method: "PUT",
+          body: JSON.stringify({
+            society_name: document.getElementById("sNameEn").value,
+            society_name_local: document.getElementById("sNameLocal").value,
+            currency: document.getElementById("sCurrency").value || "₹",
+            locale: document.getElementById("sLocale").value || "en-IN",
+            monthly_share: document.getElementById("sShare").value,
+            monthly_interest_rate_pct: document.getElementById("sRate").value,
+            interest_basis: document.getElementById("sInterestBasis").value,
+            interest_rounding: document.getElementById("sInterestRounding").value,
+            fine_per_day: document.getElementById("sFinePerDay").value,
+            due_day: document.getElementById("sDueDay").value,
+            default_meeting_day: document.getElementById("sMeetingDay").value,
+            max_members: document.getElementById("sMaxMembers").value,
+            share_plan_months: document.getElementById("sSharePlan").value,
+            auto_backup_frequency: document.getElementById("sBackupFreq").value,
+            auto_backup_keep: document.getElementById("sBackupKeep").value,
+            custom_reminder_footer: document.getElementById("sReminderFooter").value,
+            whatsapp_template_en: document.getElementById("sWhatsappTemplateEn").value,
+            whatsapp_template_mr: document.getElementById("sWhatsappTemplateMr").value,
+            reminder_days_before_due: document.getElementById("sReminderDays").value,
+            upi_enabled: document.getElementById("sUpiEnabled").checked ? "1" : "0",
+            upi_include_amount: document.getElementById("sUpiIncludeAmount").checked ? "1" : "0",
+            upi_id: document.getElementById("sUpiId").value.trim(),
+            upi_payee_name: document.getElementById("sUpiPayeeName").value.trim(),
+            upi_note_prefix: document.getElementById("sUpiNotePrefix").value.trim(),
+          }),
+        });
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err.message || String(err);
+          errEl.classList.remove("hidden");
+        } else {
+          toast(err.message || String(err));
+        }
+        return;
+      }
       closeModal("settingsModal");
       toast("Settings saved");
       await loadSocieties();

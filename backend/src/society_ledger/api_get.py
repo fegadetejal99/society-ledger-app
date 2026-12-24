@@ -14,6 +14,7 @@ from society_ledger.exports import (
 )
 from society_ledger.reports import build_member_passbook_html, build_member_statement_html
 from society_ledger.spreadsheet import XLSX_CONTENT_TYPE, build_all_xlsx, build_month_xlsx
+from society_ledger.upi import build_upi_uri, render_qr_svg, validate_upi_id
 from society_ledger.whatsapp import MONTH_NAMES_EN, build_whatsapp_messages
 from society_ledger.whatsapp_locales import default_whatsapp_locales
 
@@ -176,6 +177,45 @@ class GetRoutes:
         if path == "/api/auth/status":
             pin_enabled = db.has_pin()
             self._send_json(200, {"pin_enabled": pin_enabled, "unlocked": self._is_unlocked(sid, db)})
+            return
+
+        if path == "/api/upi/qr.svg":
+            query = parse_qs(parsed.query)
+            settings = dict(db.get_settings())
+            try:
+                if "upi_id" in query:
+                    override_id = validate_upi_id(query["upi_id"][0])
+                    settings["upi_id"] = override_id
+                    settings["upi_enabled"] = "1" if override_id else "0"
+                if "payee" in query:
+                    settings["upi_payee_name"] = query["payee"][0].strip()[:80]
+                if "note_prefix" in query:
+                    settings["upi_note_prefix"] = query["note_prefix"][0].strip()[:40]
+                if "include_amount" in query:
+                    val = query["include_amount"][0].strip().lower()
+                    settings["upi_include_amount"] = "0" if val in ("0", "false", "no", "off") else "1"
+                raw_amt = query.get("amount", [""])[0].strip()
+                amount = float(raw_amt) if raw_amt else None
+                if amount is not None and amount < 0:
+                    raise ValueError("Amount cannot be negative.")
+                note = query.get("note", [""])[0]
+                ref = query.get("ref", [""])[0]
+                size = max(100, min(420, int(query.get("size", ["180"])[0] or 180)))
+                uri = build_upi_uri(settings, amount=amount, note=note, ref=ref)
+                if not uri:
+                    self._send_json(400, {"error": "UPI ID is not configured or UPI is disabled."})
+                    return
+                svg = render_qr_svg(uri, size=size)
+                raw = svg.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self._send_cors_headers()
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
             return
 
         if path == "/api/settings":

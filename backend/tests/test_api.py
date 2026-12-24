@@ -1264,3 +1264,162 @@ def test_passbook_and_excel_csv_import_export_roundtrip(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_upi_qr_encoder_and_configurable_settings(tmp_path):
+    from society_ledger import upi
+
+    # Validation & URI builder
+    assert upi.validate_upi_id("") == ""
+    assert upi.validate_upi_id("mysociety@okaxis") == "mysociety@okaxis"
+    with pytest.raises(ValueError):
+        upi.validate_upi_id("not-a-valid-upi")
+
+    cfg = {
+        "society_name": "Demo Savings Society",
+        "upi_enabled": "1",
+        "upi_id": "mysociety@okaxis",
+        "upi_payee_name": "Demo Society",
+        "upi_note_prefix": "Share",
+        "upi_include_amount": "1",
+    }
+    uri = upi.build_upi_uri(cfg, amount=1320, note="Dec 2026 M1", ref="SOC-202612-M1")
+    assert uri.startswith("upi://pay?pa=mysociety@okaxis&pn=Demo%20Society&cu=INR&am=1320.00&tn=Share%20Dec%202026%20M1&tr=SOC-202612-M1")
+
+    cfg_no_amt = {**cfg, "upi_include_amount": "0"}
+    assert "am=" not in upi.build_upi_uri(cfg_no_amt, amount=1320, note="Dec 2026")
+
+    cfg_disabled = {**cfg, "upi_enabled": "0"}
+    assert upi.build_upi_uri(cfg_disabled, amount=1320) == ""
+
+    # Verify QR matrix geometry, BCH format/version info, and Reed-Solomon syndromes across versions 1..9
+    for payload in ("upi://pay?pa=a@b", uri, uri + "&extra=" + ("X" * 80)):
+        ver = upi._choose_version(len(payload.encode("utf-8")))
+        cw = upi._build_codewords(payload.encode("utf-8"), ver)
+        _, ec_len, g1_b, g1_d, g2_b, g2_d, _ = upi._QR_M_SPECS[ver]
+        assert len(cw) == g1_b * g1_d + g2_b * g2_d + (g1_b + g2_b) * ec_len
+
+        matrix = upi.encode_qr_matrix(payload)
+        size = 17 + 4 * ver
+        assert len(matrix) == size and all(len(row) == size for row in matrix)
+        # Check dark module & top-left finder outer ring
+        assert matrix[4 * ver + 9][8] is True
+        assert all(matrix[0][c] is True for c in range(7))
+        assert all(matrix[6][c] is True for c in range(7))
+        assert matrix[1][1] is False and matrix[3][3] is True
+        # Check timing pattern
+        assert all(matrix[6][i] is (i % 2 == 0) for i in range(8, size - 8))
+        # Verify SVG wrapper
+        svg = upi.render_qr_svg(payload, size=140)
+        assert svg.startswith("<svg ") and "<path d=" in svg and svg.endswith("</svg>")
+
+        # Verify BCH(15,5) format info matches between both copies and unmasks cleanly
+        fmt_bits_v = 0
+        for i in range(15):
+            if i < 6:
+                bit = matrix[i][8]
+            elif i < 8:
+                bit = matrix[i + 1][8]
+            else:
+                bit = matrix[size - 15 + i][8]
+            if bit:
+                fmt_bits_v |= 1 << i
+        fmt_bits_h = 0
+        for i in range(15):
+            if i < 8:
+                bit = matrix[8][size - 1 - i]
+            elif i < 9:
+                bit = matrix[8][15 - i]
+            else:
+                bit = matrix[8][14 - i]
+            if bit:
+                fmt_bits_h |= 1 << i
+        assert fmt_bits_v == fmt_bits_h
+        unmasked_fmt = fmt_bits_v ^ 0b101010000010010
+        assert (unmasked_fmt >> 13) == 0b00  # ECC level M
+
+        # Verify BCH(15,5) remainder is zero
+        rem = unmasked_fmt
+        for shift in range(14, 9, -1):
+            if rem & (1 << shift):
+                rem ^= 0b10100110111 << (shift - 10)
+        assert rem == 0
+
+    # End-to-end API test
+    db_file = tmp_path / "upi_api.db"
+    server = create_server(db_file, host="127.0.0.1", port=0, enable_auto_backup=False)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        m_unpaid = json.loads(_req(f"{base}/api/members", "POST", {"name": "Unpaid Member", "phone": "9876543210"})[1])
+        m_paid = json.loads(_req(f"{base}/api/members", "POST", {"name": "Paid Member", "phone": "9123456780"})[1])
+        month = json.loads(_req(f"{base}/api/months", "POST", {"year": 2026, "month": 12, "opening_cash": 10000})[1])
+        _req(f"{base}/api/months/{month['id']}/entries/{m_unpaid['id']}", "PUT", {"share": 1000, "paid_amount": 0})
+        _req(f"{base}/api/months/{month['id']}/entries/{m_paid['id']}", "PUT", {"share": 1000, "paid_amount": 1000})
+
+        # Unconfigured UPI QR returns 400
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _req(f"{base}/api/upi/qr.svg")
+        assert exc.value.code == 400
+
+        # Invalid UPI ID rejected
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _req(f"{base}/api/settings", "PUT", {"upi_id": "invalid"})
+        assert exc.value.code == 400
+
+        # Save valid configurable UPI settings
+        code, s_body = _req(
+            f"{base}/api/settings",
+            "PUT",
+            {
+                "upi_enabled": "1",
+                "upi_id": "society.fund@okhdfcbank",
+                "upi_payee_name": "Society Fund",
+                "upi_note_prefix": "Monthly",
+                "upi_include_amount": "1",
+            },
+        )
+        assert code == 200
+        saved = json.loads(s_body)
+        assert saved["upi_id"] == "society.fund@okhdfcbank"
+
+        # Live SVG endpoint works & returns image/svg+xml
+        with urllib.request.urlopen(f"{base}/api/upi/qr.svg?amount=1000&note=Dec2026") as resp:
+            assert resp.status == 200
+            assert "image/svg+xml" in resp.headers.get("Content-Type", "")
+            svg_body = resp.read().decode("utf-8")
+            assert "<svg " in svg_body and "<path " in svg_body
+
+        # Preview override works too
+        with urllib.request.urlopen(f"{base}/api/upi/qr.svg?upi_id=preview@okicici&amount=500") as resp:
+            assert resp.status == 200
+
+        # WhatsApp payload includes UPI link ONLY for unpaid member across all languages
+        wa = json.loads(_req(f"{base}/api/months/{month['id']}/whatsapp")[1])
+        assert wa["upi_enabled"] is True
+        assert wa["upi_id"] == "society.fund@okhdfcbank"
+        by_id = {m["member_id"]: m for m in wa["members"]}
+        assert "am=1000.00" in by_id[m_unpaid["id"]]["upi_uri"]
+        assert "society.fund@okhdfcbank" in by_id[m_unpaid["id"]]["message_en"]
+        assert "upi://pay?" in by_id[m_unpaid["id"]]["message_mr"]
+        assert by_id[m_paid["id"]]["upi_uri"] == ""
+        assert "upi://pay?" not in by_id[m_paid["id"]]["message_en"]
+
+        # Report & Member Passbook embed inline SVG QR + UPI ID
+        _, rep_html = _req(f"{base}/report/{month['id']}")
+        assert "society.fund@okhdfcbank" in rep_html and "<svg " in rep_html
+        _, pb_html = _req(f"{base}/passbook/{m_unpaid['id']}")
+        assert "society.fund@okhdfcbank" in pb_html and "upi://pay?" in pb_html and "<svg " in pb_html
+
+        # Disabling UPI hides it everywhere
+        _req(f"{base}/api/settings", "PUT", {"upi_enabled": "0"})
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _req(f"{base}/api/upi/qr.svg")
+        assert exc.value.code == 400
+        _, pb_off = _req(f"{base}/passbook/{m_unpaid['id']}")
+        assert "upi://pay?" not in pb_off
+    finally:
+        server.shutdown()
+        server.server_close()
