@@ -1,3 +1,41 @@
+    function getRolloverPreview() {
+      if (currentSheet.rollover_preview) return currentSheet.rollover_preview;
+
+      const { month, settings, entries } = currentSheet;
+      const lastDay = new Date(month.year, month.month, 0).getDate();
+      const dueDay = Math.min(Math.max(1, Number(settings.due_day || 20)), lastDay);
+      const dueDate = new Date(month.year, month.month - 1, dueDay);
+      const today = new Date();
+      const daysLate = Math.max(
+        0,
+        Math.floor(
+          (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+            - Date.UTC(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate()))
+            / 86400000,
+        ),
+      );
+      const accruedFine = Math.round(daysLate * Number(settings.fine_per_day || 10));
+      let pendingMemberCount = 0;
+      let totalDue = 0;
+
+      for (const entry of entries) {
+        const due = Math.max(
+          0,
+          Number(entry.total_payable || 0) - Number(entry.paid_amount || 0),
+          Number(entry.closing_due || 0),
+        );
+        const extraFine = due > 0
+          ? Math.max(0, accruedFine - Number(entry.fine || 0))
+          : 0;
+        if (due + extraFine > 0) {
+          pendingMemberCount += 1;
+          totalDue += due + extraFine;
+        }
+      }
+
+      return { pending_member_count: pendingMemberCount, total_due: totalDue };
+    }
+
     function openMonthMetaModal() {
       const m = currentSheet.month;
       document.getElementById("mDate").value = m.meeting_date;
@@ -14,6 +52,11 @@
     async function saveMonthMeta(closeMonth = false) {
       const actualCash = document.getElementById("mActualCash").value;
       const actualBank = document.getElementById("mActualBank").value;
+      const pendingMemberCount = Number(getRolloverPreview().pending_member_count || 0);
+      if (closeMonth && pendingMemberCount > 0) {
+        toast(t("monthClosePending").replace("{count}", String(pendingMemberCount)));
+        return;
+      }
       if (closeMonth && (actualCash === "" || actualBank === "")) {
         alert("Enter both actual closing cash and bank balances before closing the month.");
         return;
@@ -45,6 +88,8 @@
       const nextYear = Math.floor((targetOrdinal - 1) / 12);
       const nextMonth = (targetOrdinal - 1) % 12 + 1;
       const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const pendingCloseDate = new Date(month.year, month.month, 1);
+      const rolloverPreview = getRolloverPreview();
       const openingCash = month.actual_closing_cash != null && month.actual_closing_bank != null
         ? Number(month.actual_closing_cash) + Number(month.actual_closing_bank)
         : Number(currentSheet.summary.closing_cash);
@@ -57,6 +102,12 @@
       document.getElementById("rolloverCashLabel").textContent = t("rolloverCashLabel");
       document.getElementById("rolloverCarryBalance").textContent = fmt(openingCash);
       document.getElementById("rolloverNotice").textContent = t("rolloverNotice");
+      document.getElementById("rolloverDuesLabel").textContent = t("rolloverDuesLabel")
+        .replace("{count}", String(rolloverPreview.pending_member_count || 0));
+      document.getElementById("rolloverDuesValue").textContent = fmt(rolloverPreview.total_due || 0);
+      document.getElementById("rolloverPendingCloseLabel").textContent = t("rolloverPendingCloseLabel");
+      document.getElementById("rolloverPendingCloseDate").textContent =
+        `${pendingCloseDate.getDate()} ${monthNames[pendingCloseDate.getMonth() + 1]} ${pendingCloseDate.getFullYear()}`;
       document.getElementById("rolloverTargetLabel").textContent = t("rolloverTargetLabel");
       const targetInput = document.getElementById("rolloverTargetMonth");
       const earliestOrdinal = sourceNextOrdinal;
@@ -78,6 +129,11 @@
       const targetIsLater = year && month >= 1 && month <= 12
         && year * 12 + month > current.year * 12 + current.month;
       const monthNames = lang === "en" ? MONTHS_EN : MONTHS_MR;
+      const pendingMemberCount = Number(getRolloverPreview().pending_member_count || 0);
+      const eligibleCloseDate = new Date(current.year, current.month, 1);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const canCloseWithPending = !pendingMemberCount || today >= eligibleCloseDate;
 
       document.getElementById("rolloverNextMonth").textContent = targetIsLater
         ? `${monthNames[month]} ${year}`
@@ -85,13 +141,25 @@
       document.getElementById("rolloverTargetHint").textContent = targetIsLater
         ? t("rolloverTargetHint")
         : t("rolloverInvalidTarget");
-      document.getElementById("rolloverConfirmBtn").disabled = !targetIsLater;
+      document.getElementById("rolloverEligibilityHint").textContent =
+        pendingMemberCount && !canCloseWithPending
+          ? t("rolloverPendingWait").replace("{date}", document.getElementById("rolloverPendingCloseDate").textContent)
+          : "";
+      document.getElementById("rolloverConfirmBtn").disabled = !targetIsLater || !canCloseWithPending;
     }
 
     async function rolloverMonth() {
       const confirmButton = document.getElementById("rolloverConfirmBtn");
       const [year, month] = document.getElementById("rolloverTargetMonth").value.split("-").map(Number);
       if (!year || !month || year * 12 + month <= currentSheet.month.year * 12 + currentSheet.month.month) {
+        updateRolloverTargetPreview();
+        return;
+      }
+      const pendingMemberCount = Number(getRolloverPreview().pending_member_count || 0);
+      const eligibleCloseDate = new Date(currentSheet.month.year, currentSheet.month.month, 1);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (pendingMemberCount && today < eligibleCloseDate) {
         updateRolloverTargetPreview();
         return;
       }

@@ -99,6 +99,53 @@ def calculate_carry_forward(total_payable: float, paid_amount: float) -> tuple[i
     return (0, 0)
 
 
+def calculate_rollover_carry_forward(
+    entries: list[dict[str, Any]],
+    year: int,
+    month: int,
+    due_day: int,
+    fine_per_day: float,
+    as_of: Optional[date] = None,
+) -> dict[str, Any]:
+    """Return each member's next-month balance, including accrued unpaid late fines."""
+    cutoff = as_of or date.today()
+    days_late = calculate_days_late(cutoff.isoformat(), year, month, due_day)
+    accrued_fine = calculate_late_fine(days_late, fine_per_day)
+    balances: dict[int, dict[str, int]] = {}
+    pending_member_count = 0
+    total_due = 0
+    additional_fines = 0
+
+    for entry in entries:
+        member_id = int(entry["member_id"])
+        payable = int(entry.get("total_payable") or 0)
+        paid = int(entry.get("paid_amount") or 0)
+        calculated_credit, calculated_due = calculate_carry_forward(payable, paid)
+        closing_credit = max(calculated_credit, int(entry.get("closing_credit") or 0))
+        closing_due = max(calculated_due, int(entry.get("closing_due") or 0))
+        extra_fine = (
+            max(0, accrued_fine - int(entry.get("fine") or 0))
+            if closing_due > 0
+            else 0
+        )
+        closing_due += extra_fine
+        balances[member_id] = {
+            "closing_credit": closing_credit,
+            "closing_due": closing_due,
+        }
+        if closing_due > 0:
+            pending_member_count += 1
+            total_due += closing_due
+            additional_fines += extra_fine
+
+    return {
+        "balances": balances,
+        "pending_member_count": pending_member_count,
+        "total_due": total_due,
+        "additional_fines": additional_fines,
+    }
+
+
 def calculate_next_opening_balance(
     closing_loan_balance: float, new_loan_disbursed: float = 0.0
 ) -> int:

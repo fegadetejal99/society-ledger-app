@@ -3,8 +3,9 @@ import sqlite3
 import threading
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 
+import pytest
 from society_ledger.db import SocietyDB
 from society_ledger.server import _build_member_whatsapp_text, create_server
 
@@ -314,6 +315,74 @@ def test_rollover_can_start_a_selected_later_month(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_pending_month_closes_only_after_month_end_and_carries_due(tmp_path, monkeypatch):
+    import society_ledger.calculator as calculator
+    import society_ledger.db_months as db_months
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 1, 15)
+
+    monkeypatch.setattr(db_months, "date", FixedDate)
+    monkeypatch.setattr(calculator, "date", FixedDate)
+    db = SocietyDB(tmp_path / "pending-rollover.db")
+    member = db.add_member("Pending Member")
+    source = db.create_month(year=2026, month=1)
+    db.upsert_entry(source["id"], member["id"], share=1000)
+
+    with pytest.raises(ValueError, match="only be closed on or after"):
+        db.rollover_to_next_month(source["id"])
+    with pytest.raises(ValueError, match="unpaid member balances"):
+        db.update_month(source["id"], {"status": "CLOSED"})
+
+    class FirstOfNextMonth(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 2, 1)
+
+    monkeypatch.setattr(db_months, "date", FirstOfNextMonth)
+    monkeypatch.setattr(calculator, "date", FirstOfNextMonth)
+    next_sheet = db.rollover_to_next_month(source["id"])
+
+    assert next_sheet["entries"][0]["opening_due"] == 1120
+    assert next_sheet["entries"][0]["total_payable"] == 2120
+    assert next_sheet["rollover_preview"]["total_due"] == 2120
+
+
+def test_fully_paid_month_can_roll_over_before_month_end(tmp_path, monkeypatch):
+    import society_ledger.db_months as db_months
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 1, 15)
+
+    monkeypatch.setattr(db_months, "date", FixedDate)
+    db = SocietyDB(tmp_path / "paid-rollover.db")
+    member = db.add_member("Paid Member")
+    source = db.create_month(year=2026, month=1)
+    db.upsert_entry(source["id"], member["id"], share=1000, paid_amount=1000)
+
+    next_sheet = db.rollover_to_next_month(source["id"])
+
+    assert next_sheet["entries"][0]["opening_due"] == 0
+
+
+def test_closed_month_rejects_ledger_entry_changes(tmp_path):
+    db = SocietyDB(tmp_path / "closed-entry.db")
+    member = db.add_member("Closed Month Member")
+    other_member = db.add_member("New Closed Month Member")
+    month = db.create_month(year=2026, month=1)
+    db.upsert_entry(month["id"], member["id"], share=1000, paid_amount=1000)
+    db.update_month(month["id"], {"status": "CLOSED"})
+
+    with pytest.raises(ValueError, match="month is closed"):
+        db.upsert_entry(month["id"], member["id"], paid_amount=0)
+    with pytest.raises(ValueError, match="month is closed"):
+        db.upsert_entry(month["id"], other_member["id"], share=1000)
 
 
 def test_undo_rollover_reopens_source_and_removes_untouched_target(tmp_path):

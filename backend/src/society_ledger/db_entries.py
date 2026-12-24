@@ -12,6 +12,7 @@ from society_ledger.calculator import (
     calculate_month_summary,
     calculate_monthly_interest,
     calculate_row_total,
+    calculate_rollover_carry_forward,
 )
 from society_ledger.db_common import utc_now
 
@@ -49,7 +50,13 @@ class EntryMethods:
         default_share = int(settings.get("monthly_share", "1000"))
 
         with self._connect() as conn:
-            month_row = conn.execute("SELECT year, month FROM months WHERE id = ?", (month_id,)).fetchone()
+            month_row = conn.execute(
+                "SELECT year, month, status FROM months WHERE id = ?", (month_id,)
+            ).fetchone()
+            if not month_row:
+                raise ValueError("Month not found.")
+            if month_row["status"] == "CLOSED":
+                raise ValueError("This month is closed; ledger entries cannot be changed.")
             existing = conn.execute(
                 "SELECT * FROM ledger_entries WHERE month_id = ? AND member_id = ?",
                 (month_id, member_id),
@@ -335,10 +342,22 @@ class EntryMethods:
             extra_adjustment=month["extra_adjustment"],
             loans_disbursed=disbursed_total,
         )
+        settings = self.get_settings()
+        rollover_carry = calculate_rollover_carry_forward(
+            entries,
+            int(month["year"]),
+            int(month["month"]),
+            int(settings.get("due_day", "20")),
+            float(settings.get("fine_per_day", "10")),
+        )
         return {
             "month": month,
-            "settings": self.get_settings(),
+            "settings": settings,
             "entries": entries,
             "loans": loan_list,
             "summary": summary,
+            "rollover_preview": {
+                "pending_member_count": rollover_carry["pending_member_count"],
+                "total_due": rollover_carry["total_due"],
+            },
         }
