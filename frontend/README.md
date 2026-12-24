@@ -2,6 +2,12 @@
 
 Standalone static web UI for `society-ledger-app`. Has **zero build step** and communicates exclusively with the REST API configured in [`config.js`](./config.js).
 
+## Modules
+
+- `components/` contains the shell, page templates, and modal markup loaded before app initialization.
+- `css/` separates foundation, dashboard, shared components, dialogs, responsive rules, and Loans-specific styles.
+- `js/` contains ordered classic scripts for state, translations, shared API/UI helpers, page behavior, and component loading in `bootstrap.js`.
+
 ## Configure Backend URL
 Edit `frontend/config.js`:
 ```js

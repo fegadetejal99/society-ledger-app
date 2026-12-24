@@ -1,0 +1,55 @@
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 11h6"/><path d="M9 15h6"/></svg>
+        </span>
+        <select id="societySelect" class="month-picker society-picker" title="Switch society"></select>
+        <select id="monthSelect" class="month-picker" title="Switch month"></select>
+      </div>
+      <div class="top-actions">
+        <button class="chip-btn" onclick="toggleLang()" id="langTopBtn" title="Switch language">मराठी</button>
+        <button class="chip-btn" onclick="openLockModal()" id="lockTopBtn" title="Treasurer PIN"></button>
+        <button class="btn-primary" onclick="openExportModal()" id="exportTopBtn">Export</button>
+        <div class="menu-wrap">
+          <button class="btn-ghost" onclick="toggleMenu(event)" id="menuBtn">Menu ▾</button>
+          <div class="dropdown" id="mainMenu">
+            <button onclick="openWhatsappModal()" id="menuWhatsappBtn">WhatsApp Messages</button>
+            <button onclick="openMembersModal()" id="menuMembersBtn">Members Directory</button>
+            <button onclick="openNewMonthModal()" id="menuNewMonthBtn">+ New Month</button>
+            <button onclick="openBackupsModal()" id="menuBackupsBtn">Backups &amp; Restore</button>
+            <button onclick="openSettings()" id="menuSettingsBtn">Settings</button>
+            <hr />
+            <button onclick="toggleLang()" id="langMenuBtn">Switch to मराठी</button>
+            <button onclick="openLockModal()" id="lockMenuBtn">Treasurer Lock (PIN)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="readOnlyBanner" class="banner hidden">
+      <span><strong>Read-only mode</strong> — enter the Treasurer PIN to make changes.</span>
+      <button class="btn-primary btn-sm" onclick="openLockModal()">Unlock</button>
+    </div>
+
+    <!-- Full-Width 4 KPI Summary Strip -->
+    <section class="stats" id="statsRow"></section>
+
+    <!-- Full-Width Workspace Navigation & Live Rules Strip -->
+    <div class="workspace-bar">
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-main-tab="members" onclick="switchMainTab('members')" id="mainTabMembers">Members</button>
+        <button class="tab-btn" data-main-tab="loans" onclick="switchMainTab('loans')" id="mainTabLoans">Loans</button>
+        <button class="tab-btn" data-main-tab="cash" onclick="switchMainTab('cash')" id="mainTabCash">Cash Summary</button>
+      </div>
+      <div class="workspace-meta" id="workspaceMeta"></div>
+    </div>
+
+    <div id="membersPanelMount"></div>
+    <div id="loansPanelMount"></div>
+    <div id="cashPanelMount"></div>
+  </main>
+  <div id="modalMount"></div>
+  <div class="toast" id="toast"></div>

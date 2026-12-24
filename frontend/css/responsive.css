@@ -1,0 +1,169 @@
+    /* Responsive — Widescreen to Laptop (<= 1199px) */
+    @media (max-width: 1199px) {
+      .members-workspace { grid-template-columns: 1fr; }
+      .side-rail { display: none; }
+      .loans-workspace { grid-template-columns: 1fr; }
+      .cash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Responsive — Tablets (<= 900px) */
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .two-col, .cash-grid { grid-template-columns: 1fr; }
+      .workspace-meta { display: none; }
+      .chip-label-hide-sm { display: none; }
+      th, td { padding: 10px 14px; }
+    }
+
+    /* Responsive — Phones & Small Tablets (<= 680px) */
+    @media (max-width: 680px) {
+      main {
+        padding: 14px max(12px, env(safe-area-inset-right, 0px)) max(48px, calc(24px + env(safe-area-inset-bottom, 0px))) max(12px, env(safe-area-inset-left, 0px));
+      }
+      .topbar-inner {
+        padding: 10px max(12px, env(safe-area-inset-left, 0px)) 10px max(12px, env(safe-area-inset-right, 0px));
+        gap: 8px;
+      }
+      .brand-mark { display: none; }
+      .brand {
+        flex: 1 1 100%;
+        gap: 8px;
+      }
+      .society-picker {
+        flex: 1 1 56%;
+        max-width: none;
+        font-size: 14px;
+      }
+      #monthSelect {
+        flex: 0 1 44%;
+        font-size: 12.5px;
+      }
+      .top-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .chip-btn { padding: 6px 10px; min-height: 38px; }
+      .top-actions > .btn-primary { flex: 1 1 auto; }
+      .top-actions .menu-wrap { flex: 0 0 auto; }
+      button, .btn { min-height: 40px; }
+      .btn-sm { min-height: 36px; padding: 6px 12px; }
+      .month-picker, input, select, textarea { font-size: 16px; min-height: 40px; }
+      .society-picker, #monthSelect { min-height: 38px; font-size: 14px; padding: 6px 10px; }
+
+      .banner { flex-direction: column; align-items: stretch; gap: 8px; }
+      .banner button { align-self: flex-start; }
+
+      .stats { gap: 10px; margin-bottom: 14px; }
+      .stat { padding: 12px 14px; border-radius: 10px; }
+      .stat-icon { width: 24px; height: 24px; }
+      .stat .val { font-size: 20px; }
+      .stat .sub { font-size: 11px; }
+
+      .workspace-bar { margin-bottom: 12px; }
+      .tab-bar { display: flex; width: 100%; }
+      .tab-btn { flex: 1 1 auto; text-align: center; padding: 9px 10px; min-height: 40px; }
+
+      .card { border-radius: 10px; margin-bottom: 16px; }
+      .card-head { padding: 12px 14px; flex-direction: column; align-items: stretch; gap: 10px; }
+      .filters { width: 100%; }
+      .search-input { flex: 1 1 100%; width: 100%; }
+      #statusFilter { flex: 1 1 120px; }
+      #rolloverBtn { flex: 0 0 auto; }
+      .loan-subtabs { width: 100%; }
+      #addLoanBtn { width: 100%; }
+      .pad { padding: 12px 14px; }
+
+      /* Stack Members & Loans tables into clean mobile cards */
+      .responsive-cards thead { display: none; }
+      .responsive-cards,
+      .responsive-cards tbody,
+      .responsive-cards tr,
+      .responsive-cards td { display: block; width: 100%; }
+      .responsive-cards tbody tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 10px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .responsive-cards tbody tr:last-child { border-bottom: none; }
+      .responsive-cards tbody tr:hover { background: var(--surface); }
+      .responsive-cards td {
+        border: none;
+        padding: 0;
+        text-align: left !important;
+      }
+      .responsive-cards td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-bottom: 1px;
+      }
+      .responsive-cards td[data-no-label]::before { display: none; }
+      .responsive-cards .cell-sr,
+      .responsive-cards .col-wide { display: none !important; }
+      .responsive-cards .cell-primary { grid-column: 1 / -1; padding-bottom: 4px; }
+      .responsive-cards .cell-primary .sr-inline { display: inline; color: var(--muted); font-weight: 500; margin-right: 4px; }
+      .responsive-cards .cell-status { align-self: center; }
+      .responsive-cards .cell-actions {
+        grid-column: 2;
+        justify-self: end;
+        align-self: center;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .responsive-cards.loans-cards .cell-actions {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        justify-content: flex-end;
+        padding-top: 4px;
+      }
+      .responsive-cards.members-cards .cell-actions {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        justify-content: flex-end;
+        padding-top: 4px;
+      }
+      .member-row-actions .member-remind-btn { width: 36px; height: 36px; min-height: 36px; }
+      .responsive-cards .cell-actions .btn-sm { min-height: 36px; }
+      .responsive-cards .tag { padding: 5px 12px; }
+      .summary-row { gap: 10px; font-size: 13.5px; }
+      .summary-row > span:last-child { white-space: nowrap; }
+      .summary-row.total { font-size: 15px; }
+      .snapshot-grid { grid-template-columns: 1fr 1fr; }
+
+      /* Bottom-sheet modals on phones */
+      .backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+      .modal, .modal.wide {
+        max-width: 100%;
+        width: 100%;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: 16px 16px 0 0;
+        padding: 16px 16px max(20px, calc(14px + env(safe-area-inset-bottom, 0px)));
+      }
+      .modal-head h3 { font-size: 16px; }
+      .form-grid { grid-template-columns: 1fr; gap: 10px; }
+      .add-member-sr, .add-member-name, .add-member-phone { width: 100%; flex: 1 1 100%; }
+      .calc-preview strong { font-size: 17px; }
+      .modal-foot { flex-wrap: wrap; }
+      .entry-foot { flex-direction: column-reverse; align-items: stretch; }
+      .entry-foot-actions { display: grid; grid-template-columns: 1fr 1.4fr; width: 100%; }
+      .entry-foot > .btn-link { text-align: center; }
+    }
+
+    @media (max-width: 390px) {
+      .stats { grid-template-columns: 1fr; }
+      .export-grid { grid-template-columns: 1fr; }
+      .entry-foot-actions { grid-template-columns: 1fr; }
+    }
+
+    .sr-inline { display: none; }

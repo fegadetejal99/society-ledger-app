@@ -9,6 +9,12 @@ PYTHONPATH=src python3 -m society_ledger --db ../data/society.db --port 8080
 
 Supports CORS (`--cors-origin`, default `*`) so the separate `frontend/` app can run on any host/port.
 
+## Modules
+
+- `api.py` composes the handler from shared helpers and method-specific route modules in `api_*.py`; `server.py` owns startup and the backup scheduler.
+- `db.py` exposes `SocietyDB`, composed from member, entry, month, loan, and backup repository mixins in `db_*.py`.
+- `csv_exports.py`, `reports.py`, `whatsapp.py`, and `loan_history.py` contain export, reminder, and loan-history logic. `exports.py` remains a compatibility facade.
+
 ## Test
 ```bash
 PYTHONPATH=src python3 -m pytest -v tests

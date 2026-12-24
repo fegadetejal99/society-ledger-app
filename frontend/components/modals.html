@@ -1,0 +1,341 @@
+  <!-- Edit Member Entry Modal — Simple First, Advanced Tucked Away -->
+  <div class="backdrop" id="entryModal" onclick="if(event.target===this) closeModal('entryModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <div>
+          <h3 id="entryTitle">Record Share</h3>
+          <div class="muted" id="entryLoanContext">Last month loan balance: —</div>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="closeModal('entryModal')">Close</button>
+      </div>
+
+      <div class="calc-preview">
+        <div>
+          <div class="muted">Total Payable</div>
+          <div class="muted" id="entryFormulaHint">—</div>
+        </div>
+        <strong id="entryTotalPreview">₹0</strong>
+      </div>
+
+      <!-- The simplest possible workflow: type Total Received and let Share / Interest / Principal split automatically -->
+      <div class="form-grid">
+        <label class="field full">Amount Received (auto-splits Share, Interest &amp; Principal)
+          <input id="eReceived" type="number" placeholder="e.g. 2460 (optional — auto-fills Principal)" oninput="splitReceivedAmount()" style="font-size:15px;font-weight:700;padding:9px 12px;" />
+        </label>
+        <label class="field">Share Amount
+          <input id="eShare" type="number" oninput="updateEntryPreview()" />
+        </label>
+        <label class="field">Principal Repaid (auto)
+          <input id="eRepaid" type="number" oninput="manualPrincipalChanged()" />
+        </label>
+        <label class="field">Interest (auto)
+          <input id="eInterest" type="number" oninput="manualInterestChanged()" />
+        </label>
+        <label class="field">Payment Date
+          <input id="ePayDate" type="date" oninput="updateEntryPreview()" />
+        </label>
+      </div>
+      <div class="muted" id="entryBalanceHint" style="margin:-6px 0 12px;"></div>
+
+      <!-- Rarely edited fields tucked neatly out of the way -->
+      <details id="entryMoreDetails" style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);">More options (loan balance, fine, credit/due, remark)</summary>
+        <div class="form-grid" style="margin-top:10px;margin-bottom:4px;">
+          <label class="field">Last Month Loan Balance<input id="eOpenBal" type="number" oninput="updateEntryPreview()" /></label>
+          <label class="field">Original Loan Amount<input id="eOrigLoan" type="number" /></label>
+          <label class="field">Late Fine<input id="eFine" type="number" oninput="manualFineChanged()" /></label>
+          <label class="field">Cumulative Total Share<input id="eTotalShare" type="number" /></label>
+          <label class="field">Advance / Credit (+)<input id="eCredit" type="number" /></label>
+          <label class="field">Shortfall / Due (−)<input id="eDue" type="number" /></label>
+          <label class="field full">Remark<input id="eRemark" placeholder="Optional note" /></label>
+          <label class="field full">Status
+            <select id="eStatus">
+              <option value="PENDING">PENDING</option>
+              <option value="PAID">PAID</option>
+            </select>
+          </label>
+        </div>
+      </details>
+
+      <div class="modal-foot entry-foot">
+        <button class="btn-link" onclick="openMemberHistoryFromModal()">History</button>
+        <div class="entry-foot-actions">
+          <button class="btn-ghost" onclick="saveEntryModal()" id="entrySaveBtn">Save</button>
+          <button class="btn-primary" onclick="saveEntryModal('PAID')" id="entryPayBtn">Save &amp; Mark Paid</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Report Modal -->
+  <div class="backdrop" id="exportModal" onclick="if(event.target===this) closeModal('exportModal')">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>Export Report</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('exportModal')">Close</button>
+      </div>
+      <label class="field" style="margin-bottom:14px;">
+        Choose current month, back-dated month, or all months
+        <select id="exportTarget"></select>
+      </label>
+      <div class="export-grid">
+        <button class="btn-primary" onclick="runExport('pdf')">Save as PDF (A4)</button>
+        <button class="btn-ghost" onclick="runExport('preview')">Preview Page</button>
+        <button class="btn-ghost" onclick="runExport('csv')">Download CSV</button>
+        <button class="btn-ghost" onclick="runExport('copy')">Copy Link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cash Summary Edit Modal -->
+  <div class="backdrop" id="cashModal" onclick="if(event.target===this) closeModal('cashModal')">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-head">
+        <h3>Edit Cash Summary</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('cashModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Meeting Date<input id="mDate" /></label>
+        <label class="field">Opening Cash<input id="mOpenCash" type="number" /></label>
+        <label class="field">Extra Adjustment<input id="mExtraAdj" type="number" /></label>
+        <label class="field full">Adjustment Note<input id="mExtraNote" placeholder="e.g. extra interest received" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('cashModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveMonthMeta()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Loan Modal -->
+  <div class="backdrop" id="loanModal" onclick="if(event.target===this) closeModal('loanModal')">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>Add Loan</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('loanModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field full">Member<select id="loanMemberSelect"></select></label>
+        <label class="field">Amount<input id="loanAmount" type="number" placeholder="20000" /></label>
+        <label class="field">Term (optional)<input id="loanTerm" type="number" placeholder="Flexible" /></label>
+        <label class="field full">Purpose<input id="loanPurpose" placeholder="Optional note" /></label>
+        <label class="field full">Status
+          <select id="loanStatus">
+            <option value="DISBURSED">Disbursed</option>
+            <option value="REQUESTED">Pending</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('loanModal')">Cancel</button>
+        <button class="btn-primary" onclick="addLoan()">Add Loan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WhatsApp Messages Modal -->
+  <div class="backdrop" id="waModal" onclick="if(event.target===this) closeModal('waModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>WhatsApp Messages</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('waModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:13px;">Payment Reminder (Unpaid)</strong>
+            <button class="btn-primary btn-sm" onclick="copyEl('waRem')">Copy</button>
+          </div>
+          <textarea id="waRem" rows="9" style="width:100%;" readonly></textarea>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:13px;">Monthly Summary</strong>
+            <button class="btn-primary btn-sm" onclick="copyEl('waSum')">Copy</button>
+          </div>
+          <textarea id="waSum" rows="9" style="width:100%;" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="backdrop" id="memberWhatsappModal" onclick="if(event.target===this) closeModal('memberWhatsappModal')">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-head">
+        <h3 id="memberWhatsappTitle">Send WhatsApp Message</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('memberWhatsappModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field full" id="memberWhatsappPhoneLabel">Mobile number
+          <input id="memberWhatsappPhone" type="tel" autocomplete="tel" placeholder="Mobile number with country code" />
+        </label>
+        <label class="field full">Message language
+          <select id="memberWhatsappLanguage" onchange="updateMemberWhatsappPreview()">
+            <option value="mr">मराठी</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="field full" id="memberWhatsappMessageLabel">Message
+          <textarea id="memberWhatsappMessage" rows="9" style="width:100%;"></textarea>
+        </label>
+      </div>
+      <p class="muted" id="memberWhatsappNote" style="margin-bottom:0;">WhatsApp opens with this message filled in. Tap Send in WhatsApp to deliver it.</p>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('memberWhatsappModal')">Cancel</button>
+        <button class="btn-primary" onclick="sendMemberWhatsapp()" id="memberWhatsappSendBtn">Open WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Members Directory Modal -->
+  <div class="backdrop" id="membersModal" onclick="if(event.target===this) closeModal('membersModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>Members Directory</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('membersModal')">Close</button>
+      </div>
+      <div id="addMemberForm" class="add-member-form">
+        <input id="newMemberSr" class="add-member-sr" type="number" placeholder="Sr (auto)" />
+        <input id="newMemberName" class="add-member-name" placeholder="Full name" />
+        <input id="newMemberPhone" class="add-member-phone" type="tel" autocomplete="tel" required placeholder="Mobile number *" />
+        <button class="btn-primary" onclick="addMember()">+ Add</button>
+      </div>
+      <div id="memberLimitBanner" class="banner hidden" style="margin-bottom:12px;"></div>
+      <div id="membersList"></div>
+    </div>
+  </div>
+
+  <!-- Member History Modal -->
+  <div class="backdrop" id="historyModal" onclick="if(event.target===this) closeModal('historyModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="historyTitle">Member History</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('historyModal')">Close</button>
+      </div>
+      <div id="historyBody"></div>
+    </div>
+  </div>
+
+  <!-- Backups Modal -->
+  <div class="backdrop" id="backupsModal" onclick="if(event.target===this) closeModal('backupsModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3>Backups &amp; Restore</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary btn-sm" onclick="createBackup()">+ Snapshot</button>
+          <button class="btn-ghost btn-sm" onclick="window.location=`${API_BASE}/api/backup?${societyQuery()}`">Download DB</button>
+          <button class="btn-ghost btn-sm" onclick="closeModal('backupsModal')">Close</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:0;">A snapshot is saved automatically before every month rollover and before every restore.</p>
+      <div id="backupsList"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Settings</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('settingsModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Society Name<input id="sNameEn" /></label>
+        <label class="field">Local-Language Name<input id="sNameLocal" placeholder="Optional" /></label>
+        <label class="field">Currency Symbol<input id="sCurrency" /></label>
+        <label class="field">Number Locale<input id="sLocale" /></label>
+        <label class="field">Monthly Share<input id="sShare" type="number" /></label>
+        <label class="field">Interest % / Month<input id="sRate" type="number" step="0.1" /></label>
+        <label class="field">Interest Basis
+          <select id="sInterestBasis">
+            <option value="opening">Opening Balance</option>
+            <option value="closing">Closing Balance</option>
+          </select>
+        </label>
+        <label class="field">Interest Rounding
+          <select id="sInterestRounding">
+            <option value="nearest">Nearest</option>
+            <option value="up">Round Up</option>
+            <option value="down">Round Down</option>
+          </select>
+        </label>
+        <label class="field">Late Fine / Day<input id="sFinePerDay" type="number" /></label>
+        <label class="field">Due Day of Month<input id="sDueDay" type="number" min="1" max="31" /></label>
+        <label class="field">Default Meeting Day<input id="sMeetingDay" /></label>
+        <label class="field">Max Members (0 = unlimited)<input id="sMaxMembers" type="number" min="0" /></label>
+        <label class="field">Share Plan (Months)<input id="sSharePlan" type="number" min="1" /></label>
+        <label class="field">Auto-Backup Frequency
+          <select id="sBackupFreq">
+            <option value="off">Off (rollover only)</option>
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+        <label class="field">Keep Auto-Backups<input id="sBackupKeep" type="number" min="1" max="100" /></label>
+        <label class="field full">Reminder Footer<input id="sReminderFooter" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('settingsModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Society Modal -->
+  <div class="backdrop" id="newSocietyModal" onclick="if(event.target===this) closeModal('newSocietyModal')">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-head">
+        <h3>Create New Society</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('newSocietyModal')">Close</button>
+      </div>
+      <p class="muted" style="margin-top:0;">Each society gets its own isolated SQLite database, members, rules, PIN lock, and backups.</p>
+      <div class="form-grid">
+        <label class="field full">Society Name<input id="nsName" placeholder="e.g. Green Park Savings Group" /></label>
+        <label class="field">Currency<input id="nsCurrency" value="₹" /></label>
+        <label class="field">Monthly Share<input id="nsShare" type="number" value="1000" /></label>
+        <label class="field">Interest % / Month<input id="nsRate" type="number" step="0.1" value="1.0" /></label>
+        <label class="field">Fine / Day<input id="nsFine" type="number" value="10" /></label>
+        <label class="field">Due Day<input id="nsDueDay" type="number" min="1" max="31" value="20" /></label>
+        <label class="field">Max Members (0 = unlimited)<input id="nsMaxMembers" type="number" min="0" value="30" /></label>
+        <label class="field full">Opening Cash<input id="nsCash" type="number" value="0" /></label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('newSocietyModal')">Cancel</button>
+        <button class="btn-primary" onclick="createSociety()">Create Society</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Month Modal -->
+  <div class="backdrop" id="newMonthModal" onclick="if(event.target===this) closeModal('newMonthModal')">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-head">
+        <h3>New Month</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('newMonthModal')">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">Year<input id="nmYear" type="number" value="2026" /></label>
+        <label class="field">Month (1–12)<input id="nmMonth" type="number" min="1" max="12" value="1" /></label>
+        <label class="field">Opening Cash (auto)<input id="nmCash" type="number" value="0" /></label>
+        <label class="field">Meeting Date<input id="nmDate" value="21" /></label>
+      </div>
+      <div class="muted" id="nmHint" style="margin-bottom:8px;"></div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('newMonthModal')">Cancel</button>
+        <button class="btn-primary" onclick="createNewMonth()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Treasurer PIN Modal -->
+  <div class="backdrop" id="lockModal" onclick="if(event.target===this) closeModal('lockModal')">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-head">
+        <h3 id="lockTitle">Treasurer PIN</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('lockModal')">Close</button>
+      </div>
+      <div id="lockBody"></div>
+    </div>
+  </div>
