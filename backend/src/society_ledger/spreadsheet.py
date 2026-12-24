@@ -197,10 +197,12 @@ def parse_members_spreadsheet(filename: str, raw_bytes: bytes) -> dict[str, Any]
 
     members: list[dict[str, str]] = []
     for row in data_rows:
+        if any(cell.strip().upper() in ("TOTAL", "GRAND TOTAL") for cell in row[:2]):
+            break
         if name_col >= len(row):
             continue
         name = row[name_col].strip()
-        if not name or name.upper() in ("TOTAL", "GRAND TOTAL"):
+        if not name or re.fullmatch(r"[\d,.\-+]+", name):
             continue
         raw_phone = row[phone_col].strip() if phone_col is not None and phone_col < len(row) else ""
         # Strip trailing .0 that Excel sometimes writes for numeric phone cells
