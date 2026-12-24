@@ -120,6 +120,13 @@ class PostRoutes:
                 self._send_json(201, next_sheet)
                 return
 
+            if len(parts) == 4 and parts[:2] == ["api", "months"] and parts[3] == "undo-rollover":
+                restored_sheet = db.undo_rollover(
+                    int(parts[2]), actor=self._audit_actor(db)
+                )
+                self._send_json(200, restored_sheet)
+                return
+
             if len(parts) == 4 and parts[:2] == ["api", "months"] and parts[3] == "loans":
                 loan = db.create_loan(
                     month_id=int(parts[2]),

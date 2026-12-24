@@ -280,6 +280,105 @@ def test_rollover_can_start_a_selected_later_month(tmp_path):
         thread.join(timeout=2)
 
 
+def test_undo_rollover_reopens_source_and_removes_untouched_target(tmp_path):
+    server = create_server(tmp_path / "undo-rollover.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, member_body = _req(f"{base}/api/members", "POST", {"name": "Undo Member"})
+        assert code == 201
+        member_id = json.loads(member_body)["id"]
+        code, source_body = _req(
+            f"{base}/api/months", "POST", {"year": 2026, "month": 1}
+        )
+        assert code == 201
+        source_id = json.loads(source_body)["id"]
+
+        code, target_body = _req(
+            f"{base}/api/months/{source_id}/rollover",
+            "POST",
+            {"year": 2026, "month": 2},
+        )
+        assert code == 201
+        target_id = json.loads(target_body)["month"]["id"]
+        assert json.loads(target_body)["month"]["rollover_source_month_id"] == source_id
+
+        code, target_sheet_body = _req(f"{base}/api/months/{target_id}")
+        assert code == 200
+        assert json.loads(target_sheet_body)["can_undo_rollover"] is True
+
+        code, restored_body = _req(
+            f"{base}/api/months/{target_id}/undo-rollover", "POST", {}
+        )
+        assert code == 200
+        restored = json.loads(restored_body)
+        assert restored["month"]["id"] == source_id
+        assert restored["month"]["status"] == "OPEN"
+        assert restored["entries"][0]["member_id"] == member_id
+
+        try:
+            _req(f"{base}/api/months/{target_id}", "GET")
+            assert False, "Expected the undone month to be removed."
+        except urllib.error.HTTPError as error:
+            assert error.code == 404
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_undo_rollover_is_blocked_after_target_entry_edit(tmp_path):
+    server = create_server(tmp_path / "undo-rollover-edited.db", host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        code, member_body = _req(f"{base}/api/members", "POST", {"name": "Edited Member"})
+        assert code == 201
+        member_id = json.loads(member_body)["id"]
+        code, source_body = _req(
+            f"{base}/api/months", "POST", {"year": 2026, "month": 1}
+        )
+        assert code == 201
+        source_id = json.loads(source_body)["id"]
+        code, target_body = _req(
+            f"{base}/api/months/{source_id}/rollover",
+            "POST",
+            {"year": 2026, "month": 2},
+        )
+        assert code == 201
+        target_id = json.loads(target_body)["month"]["id"]
+
+        code, _ = _req(
+            f"{base}/api/months/{target_id}/entries/{member_id}",
+            "PUT",
+            {"share": 1200},
+        )
+        assert code == 200
+        code, target_sheet_body = _req(f"{base}/api/months/{target_id}")
+        assert code == 200
+        assert json.loads(target_sheet_body)["can_undo_rollover"] is False
+
+        try:
+            _req(f"{base}/api/months/{target_id}/undo-rollover", "POST", {})
+            assert False, "Expected an edited rollover month to be protected."
+        except urllib.error.HTTPError as error:
+            assert error.code == 400
+
+        code, source_sheet_body = _req(f"{base}/api/months/{source_id}")
+        assert code == 200
+        assert json.loads(source_sheet_body)["month"]["status"] == "CLOSED"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_new_month_defaults_catch_up_to_current_calendar_period(tmp_path):
     server = create_server(tmp_path / "month-defaults.db", host="127.0.0.1", port=0)
     port = server.server_address[1]

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS months (
     reconciliation_note TEXT DEFAULT '',
     reconciled_at TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'OPEN',
+    rollover_source_month_id INTEGER,
     created_at TEXT NOT NULL,
     UNIQUE(year, month)
 );

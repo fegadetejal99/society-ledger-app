@@ -48,22 +48,22 @@ window.LoanScreen = (() => {
       </div>
       ${borrowers.length ? `
         <div class="table-scroll loan-history-scroll">
-          <table class="responsive-cards borrower-history-table">
+          <table class="responsive-cards borrower-history-table" data-sortable data-sort-key="borrower-history">
             <thead><tr>
-              <th>${context.t("thMember")}</th>
-              <th class="r">${context.t("totalLoansTaken")}</th>
-              <th class="r">${context.t("totalBorrowed")}</th>
-              <th class="c">${context.t("currentStatus")}</th>
-              <th class="r">${context.t("currentOutstanding")}</th>
+              <th data-sort-type="text" tabindex="0">${context.t("thMember")}</th>
+              <th class="r" data-sort-type="number" tabindex="0">${context.t("totalLoansTaken")}</th>
+              <th class="r" data-sort-type="number" tabindex="0">${context.t("totalBorrowed")}</th>
+              <th class="c" data-sort-type="text" tabindex="0">${context.t("currentStatus")}</th>
+              <th class="r" data-sort-type="number" tabindex="0">${context.t("currentOutstanding")}</th>
               <th>${context.t("loanHistory")}</th>
             </tr></thead>
             <tbody>${borrowers.map((borrower) => `
               <tr class="borrower-history-row">
-                <td class="cell-primary" data-label="${context.esc(context.t("thMember"))}"><strong>${borrower.sr_no}. ${context.esc(borrower.name)}</strong></td>
-                <td class="r" data-label="${context.esc(context.t("totalLoansTaken"))}">${borrower.loans_taken}</td>
-                <td class="r" data-label="${context.esc(context.t("totalBorrowed"))}">${context.fmt(borrower.total_borrowed)}</td>
-                <td class="c" data-label="${context.esc(context.t("currentStatus"))}"><span class="tag ${borrower.current_status === "ACTIVE" ? "tag-approved" : "tag-pending"}">${statusText(borrower.current_status)}</span></td>
-                <td class="r" data-label="${context.esc(context.t("currentOutstanding"))}">${context.fmt(borrower.current_loan_balance)}</td>
+                <td class="cell-primary" data-label="${context.esc(context.t("thMember"))}" data-sort-value="${context.esc(borrower.name)}"><strong>${borrower.sr_no}. ${context.esc(borrower.name)}</strong></td>
+                <td class="r" data-label="${context.esc(context.t("totalLoansTaken"))}" data-sort-value="${borrower.loans_taken}">${borrower.loans_taken}</td>
+                <td class="r" data-label="${context.esc(context.t("totalBorrowed"))}" data-sort-value="${borrower.total_borrowed}">${context.fmt(borrower.total_borrowed)}</td>
+                <td class="c" data-label="${context.esc(context.t("currentStatus"))}" data-sort-value="${borrower.current_status}"><span class="tag ${borrower.current_status === "ACTIVE" ? "tag-approved" : "tag-pending"}">${statusText(borrower.current_status)}</span></td>
+                <td class="r" data-label="${context.esc(context.t("currentOutstanding"))}" data-sort-value="${borrower.current_loan_balance}">${context.fmt(borrower.current_loan_balance)}</td>
                 <td class="cell-history" data-label="${context.esc(context.t("loanHistory"))}">
                   <button class="btn-ghost btn-sm loan-history-open" onclick="viewLoanHistory(${borrower.member_id})">${context.t("viewLoanHistory")} (${(historyByMember.get(borrower.member_id) || []).length})</button>
                   <button class="btn-ghost btn-sm" onclick="viewLoanSchedule(${borrower.member_id})">${context.t("loanSchedule")}</button>
@@ -72,6 +72,7 @@ window.LoanScreen = (() => {
           </table>
         </div>` : `<div class="muted">${context.t("noBorrowers")}</div>`}
     `;
+    restoreTableSort(body.querySelector("table[data-sort-key='borrower-history']"));
   }
 
   function openHistory(memberId, context) {
@@ -95,23 +96,24 @@ window.LoanScreen = (() => {
     document.getElementById("loanHistoryModalBody").innerHTML = `
     ${loans.length ? `
       <div class="table-scroll">
-        <table class="responsive-cards loan-history-table">
+        <table class="responsive-cards loan-history-table" data-sortable data-sort-key="member-loan-history-${memberId}">
           <thead><tr>
-            <th>${context.t("monthLabel")}</th>
-            <th class="r">${context.t("thAmount")}</th>
-            <th>${context.t("thPurpose")}</th>
-            <th class="c">${context.t("loanStatus")}</th>
+            <th data-sort-type="month" tabindex="0">${context.t("monthLabel")}</th>
+            <th class="r" data-sort-type="number" tabindex="0">${context.t("thAmount")}</th>
+            <th data-sort-type="text" tabindex="0">${context.t("thPurpose")}</th>
+            <th class="c" data-sort-type="text" tabindex="0">${context.t("loanStatus")}</th>
           </tr></thead>
           <tbody>${loans.map((loan) => `
             <tr>
-              <td data-label="${context.esc(context.t("monthLabel"))}">${monthName(loan.year, loan.month)}</td>
-              <td class="r" data-label="${context.esc(context.t("thAmount"))}">${context.fmt(loan.amount)}</td>
-              <td data-label="${context.esc(context.t("thPurpose"))}">${context.esc(loan.status === "LEGACY" ? "—" : loan.purpose || "—")}</td>
-              <td class="c" data-label="${context.esc(context.t("loanStatus"))}"><span class="tag ${loan.status === "REQUESTED" ? "tag-pending" : "tag-approved"}">${loanStatusText(loan.status)}</span></td>
+              <td data-label="${context.esc(context.t("monthLabel"))}" data-sort-value="${loan.year}-${String(loan.month).padStart(2, "0")}">${monthName(loan.year, loan.month)}</td>
+              <td class="r" data-label="${context.esc(context.t("thAmount"))}" data-sort-value="${loan.amount}">${context.fmt(loan.amount)}</td>
+              <td data-label="${context.esc(context.t("thPurpose"))}" data-sort-value="${context.esc(loan.status === "LEGACY" ? "—" : loan.purpose || "—")}">${context.esc(loan.status === "LEGACY" ? "—" : loan.purpose || "—")}</td>
+              <td class="c" data-label="${context.esc(context.t("loanStatus"))}" data-sort-value="${loan.status}"><span class="tag ${loan.status === "REQUESTED" ? "tag-pending" : "tag-approved"}">${loanStatusText(loan.status)}</span></td>
             </tr>`).join("")}</tbody>
         </table>
       </div>` : `<div class="muted">${context.t("noLoanHistory")}</div>`}
     `;
+    restoreTableSort(document.querySelector(`#loanHistoryModalBody table[data-sort-key='member-loan-history-${memberId}']`));
     openModal("loanHistoryModal");
   }
 
@@ -131,19 +133,20 @@ window.LoanScreen = (() => {
       OVERDUE: context.t("overdue"),
     };
     document.getElementById("loanScheduleBody").innerHTML = schedule.installments.length
-      ? `<div class="table-scroll"><table class="responsive-cards"><thead><tr>
-          <th>${context.t("monthLabel")}</th><th class="r">${context.t("scheduledPrincipal")}</th>
-          <th class="r">${context.t("scheduledInterest")}</th><th class="r">${context.t("overdueAmount")}</th><th>${context.t("thStatus")}</th>
+      ? `<div class="table-scroll"><table class="responsive-cards" data-sortable data-sort-key="loan-schedule-${member.id}"><thead><tr>
+          <th data-sort-type="month" tabindex="0">${context.t("monthLabel")}</th><th class="r" data-sort-type="number" tabindex="0">${context.t("scheduledPrincipal")}</th>
+          <th class="r" data-sort-type="number" tabindex="0">${context.t("scheduledInterest")}</th><th class="r" data-sort-type="number" tabindex="0">${context.t("overdueAmount")}</th><th data-sort-type="text" tabindex="0">${context.t("thStatus")}</th>
         </tr></thead><tbody>${schedule.installments.map((installment) => `
-          <tr><td>${context.monthNames[installment.month]} ${installment.year}</td>
-          <td class="r">${context.fmt(installment.principal_due)}</td>
-          <td class="r">${context.fmt(installment.interest_due)}</td>
-          <td class="r">${context.fmt(installment.overdue_amount)}</td>
-          <td>${statusLabels[installment.status] || context.esc(installment.status)}</td></tr>`).join("")}</tbody></table></div>
+          <tr><td data-sort-value="${installment.year}-${String(installment.month).padStart(2, "0")}">${context.monthNames[installment.month]} ${installment.year}</td>
+          <td class="r" data-sort-value="${installment.principal_due}">${context.fmt(installment.principal_due)}</td>
+          <td class="r" data-sort-value="${installment.interest_due}">${context.fmt(installment.interest_due)}</td>
+          <td class="r" data-sort-value="${installment.overdue_amount}">${context.fmt(installment.overdue_amount)}</td>
+          <td data-sort-value="${installment.status}">${statusLabels[installment.status] || context.esc(installment.status)}</td></tr>`).join("")}</tbody></table></div>
         <p class="muted">${context.esc(schedule.note)}</p>
         ${schedule.unscheduled_loan_balance ? `<p class="muted">Flexible-term balance: ${context.fmt(schedule.unscheduled_loan_balance)}</p>` : ""}`
       : `<div class="muted">${context.t("noSchedule")}${schedule.unscheduled_loan_balance ? ` · Flexible-term balance: ${context.fmt(schedule.unscheduled_loan_balance)}` : ""}</div>`;
     openModal("loanScheduleModal");
+    restoreTableSort(document.querySelector(`#loanScheduleBody table[data-sort-key='loan-schedule-${member.id}']`));
   }
 
   function renderLoans({ sheet, filter, readOnly, context }) {
@@ -169,31 +172,31 @@ window.LoanScreen = (() => {
     }
 
     loansBody.innerHTML = `
-      <table class="responsive-cards loans-cards">
+      <table class="responsive-cards loans-cards" data-sortable data-sort-key="current-loans">
         <thead>
           <tr>
             <th style="width:50px;">#</th>
-            <th>${context.t("thMember")}</th>
-            <th class="r">${context.t("thAmount")}</th>
-            <th class="c">${context.t("thTerm")}</th>
-            <th class="c">${context.t("thStatus")}</th>
+            <th data-sort-type="text" tabindex="0">${context.t("thMember")}</th>
+            <th class="r" data-sort-type="number" tabindex="0">${context.t("thAmount")}</th>
+            <th class="c" data-sort-type="number" tabindex="0">${context.t("thTerm")}</th>
+            <th class="c" data-sort-type="text" tabindex="0">${context.t("thStatus")}</th>
             <th class="r">${context.t("thActions")}</th>
           </tr>
         </thead>
         <tbody>
           ${filtered.map((loan) => `
             <tr>
-              <td class="muted cell-sr">${loan.sr_no}</td>
-              <td class="cell-primary" data-no-label="1">
+              <td class="muted cell-sr" data-sort-value="${loan.sr_no}">${loan.sr_no}</td>
+              <td class="cell-primary" data-no-label="1" data-sort-value="${context.esc(loan.member_name)}">
                 <div class="loan-name-wrap">
                   <strong><span class="sr-inline">${loan.sr_no}.</span>${context.esc(loan.member_name)}</strong>
                   <span class="loan-term-badge">${loan.term_months > 0 ? `${loan.term_months} mo` : "12 mo"}</span>
                 </div>
                 <div class="breakdown">${context.esc(loan.purpose || context.t("tabLoans"))}</div>
               </td>
-              <td class="r" data-label="${context.esc(context.t("thAmount"))}"><strong>${context.fmt(loan.amount)}</strong></td>
-              <td class="c" data-label="${context.esc(context.t("thTerm"))}"><span class="note-badge" style="margin-left:0;">${loan.term_months > 0 ? `${loan.term_months} mo` : context.t("flexible")}</span></td>
-              <td class="c cell-status" data-no-label="1"><span class="tag ${["APPROVED", "DISBURSED"].includes(loan.status) ? "tag-approved" : "tag-pending"}">${["APPROVED", "DISBURSED"].includes(loan.status) ? context.t("disbursed") : context.t("pending")}</span></td>
+              <td class="r" data-label="${context.esc(context.t("thAmount"))}" data-sort-value="${loan.amount}"><strong>${context.fmt(loan.amount)}</strong></td>
+              <td class="c" data-label="${context.esc(context.t("thTerm"))}" data-sort-value="${loan.term_months}"><span class="note-badge" style="margin-left:0;">${loan.term_months > 0 ? `${loan.term_months} mo` : context.t("flexible")}</span></td>
+              <td class="c cell-status" data-no-label="1" data-sort-value="${loan.status}"><span class="tag ${["APPROVED", "DISBURSED"].includes(loan.status) ? "tag-approved" : "tag-pending"}">${["APPROVED", "DISBURSED"].includes(loan.status) ? context.t("disbursed") : context.t("pending")}</span></td>
               <td class="r cell-actions" data-no-label="1" style="white-space:nowrap;">
                 ${!readOnly ? `
                   <div class="loan-action-group">
@@ -206,6 +209,7 @@ window.LoanScreen = (() => {
           `).join("")}
         </tbody>
       </table>`;
+    restoreTableSort(loansBody.querySelector("table[data-sort-key='current-loans']"));
   }
 
   function render({ sheet, filter, readOnly, context }) {

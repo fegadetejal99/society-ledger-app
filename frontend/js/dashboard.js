@@ -36,6 +36,9 @@
       document.getElementById("loansCardTitle").textContent = t("loansTitle");
 
       document.getElementById("rolloverBtn").classList.toggle("hidden", readOnly() || m.status === "CLOSED");
+      const undoRolloverBtn = document.getElementById("undoRolloverBtn");
+      undoRolloverBtn.textContent = t("undoRollover");
+      undoRolloverBtn.classList.toggle("hidden", readOnly() || !currentSheet.can_undo_rollover);
       document.getElementById("editCashBtn").classList.toggle("hidden", readOnly());
       document.getElementById("railEditCashBtn").classList.toggle("hidden", readOnly());
       document.getElementById("addLoanBtn").classList.toggle("hidden", readOnly());
